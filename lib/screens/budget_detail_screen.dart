@@ -67,6 +67,8 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
     return _expenses.reduce((a, b) => a.amount >= b.amount ? a : b);
   }
 
+  bool get _isArchived => _budget?.archived ?? false;
+
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(
@@ -75,168 +77,26 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
   }
 
   Future<void> _showAddExpenseDialog() async {
-    final nameController = TextEditingController();
-    final amountController = TextEditingController();
-    DateTime expenseDate = DateTime.now();
-
     final added = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            final dialogTheme = Theme.of(dialogContext);
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              title: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: dialogTheme.colorScheme.primary.withValues(
-                        alpha: 0.15,
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.receipt_long,
-                      color: dialogTheme.colorScheme.primary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Tambah Pengeluaran',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                ],
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: nameController,
-                      style: const TextStyle(fontSize: 15),
-                      decoration: const InputDecoration(
-                        labelText: 'Nama Pengeluaran',
-                        hintText: 'Cth: Membeli sembako',
-                        prefixIcon: Icon(
-                          Icons.shopping_cart_outlined,
-                          size: 22,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: amountController,
-                      style: const TextStyle(fontSize: 15),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [CurrencyInputFormatter()],
-                      decoration: const InputDecoration(
-                        labelText: 'Nominal',
-                        hintText: 'Cth: Rp50.000',
-                        prefixIcon: Icon(Icons.payments_outlined, size: 22),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    ListTile(
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(
-                          color: dialogTheme.colorScheme.outline.withValues(
-                            alpha: 0.5,
-                          ),
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      leading: Icon(
-                        Icons.calendar_today,
-                        color: dialogTheme.colorScheme.primary,
-                        size: 20,
-                      ),
-                      title: const Text(
-                        'Tanggal',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                      subtitle: Text(
-                        AppFormatters.shortDate(expenseDate),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: dialogContext,
-                          initialDate: expenseDate,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(2100),
-                        );
-                        if (picked != null) {
-                          setDialogState(() => expenseDate = picked);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Batal', style: TextStyle(fontSize: 15)),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    final name = nameController.text.trim();
-                    final amount = CurrencyInputFormatter.parse(
-                      amountController.text,
-                    );
-                    if (name.isEmpty || amount <= 0) {
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Nama dan nominal pengeluaran wajib diisi.',
-                          ),
-                        ),
-                      );
-                      return;
-                    }
-
-                    try {
-                      await widget.repository.createExpense(
-                        Expense(
-                          budgetId: widget.budgetId,
-                          name: name,
-                          amount: amount,
-                          date: expenseDate,
-                        ),
-                      );
-                      if (!dialogContext.mounted) return;
-                      Navigator.pop(dialogContext, true);
-                    } catch (error) {
-                      if (!dialogContext.mounted) return;
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        SnackBar(content: Text('Gagal menyimpan: $error')),
-                      );
-                    }
-                  },
-                  child: const Text('Simpan', style: TextStyle(fontSize: 15)),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (dialogContext) => _ExpenseDialog(
+        repository: widget.repository,
+        budgetId: widget.budgetId,
+      ),
     );
+    if (added == true) {
+      await _loadData();
+    }
+  }
 
-    nameController.dispose();
-    amountController.dispose();
-
+  Future<void> _showAddIncomeDialog() async {
+    final added = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => _IncomeDialog(
+        repository: widget.repository,
+        budgetId: widget.budgetId,
+      ),
+    );
     if (added == true) {
       await _loadData();
     }
@@ -376,9 +236,12 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
     final theme = Theme.of(context);
     final totalExpense = _totalExpense;
     final remaining = budget.income - totalExpense;
-    final spentPercent = budget.income > 0
-        ? (totalExpense / budget.income).clamp(0.0, 1.0)
+
+    // The bar starts full and shrinks as the money is spent.
+    final remainingPercent = budget.income > 0
+        ? (remaining / budget.income).clamp(0.0, 1.0)
         : 0.0;
+    final isLow = remainingPercent <= 0.2;
     final highestExpense = _highestExpense;
 
     return Scaffold(
@@ -402,6 +265,39 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
       ),
       body: Column(
         children: [
+          if (_isArchived)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.lock_outline,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Rekap arsip — hanya bisa dilihat.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12.5,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Card(
@@ -458,12 +354,12 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: LinearProgressIndicator(
-                        value: spentPercent,
+                        value: remainingPercent,
                         minHeight: 10,
                         backgroundColor:
                             theme.colorScheme.surfaceContainerHighest,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          spentPercent > 0.8
+                          isLow
                               ? Colors.redAccent
                               : theme.colorScheme.primary,
                         ),
@@ -585,17 +481,18 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                                   fontSize: 14,
                                 ),
                               ),
-                              IconButton(
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Hapus pengeluaran',
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 20,
-                                  color: Colors.grey,
+                              if (!_isArchived)
+                                IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  tooltip: 'Hapus pengeluaran',
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 20,
+                                    color: Colors.grey,
+                                  ),
+                                  onPressed: () => _deleteExpense(expense),
                                 ),
-                                onPressed: () => _deleteExpense(expense),
-                              ),
                             ],
                           ),
                         ),
@@ -605,14 +502,362 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddExpenseDialog,
-        label: const Text(
-          'Tambah Pengeluaran',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+      floatingActionButton: _isArchived
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FloatingActionButton.extended(
+                  heroTag: 'add_income',
+                  onPressed: _showAddIncomeDialog,
+                  backgroundColor: theme.colorScheme.secondaryContainer,
+                  foregroundColor: theme.colorScheme.onSecondaryContainer,
+                  label: const Text(
+                    'Tambah Pemasukan',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  icon: const Icon(Icons.savings_outlined, size: 20),
+                ),
+                const SizedBox(height: 10),
+                FloatingActionButton.extended(
+                  heroTag: 'add_expense',
+                  onPressed: _showAddExpenseDialog,
+                  label: const Text(
+                    'Tambah Pengeluaran',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  icon: const Icon(Icons.add, size: 22),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Dialog for adding an expense. It owns its controllers so they live for as
+/// long as the route does (disposing them while the route closes crashes).
+class _ExpenseDialog extends StatefulWidget {
+  const _ExpenseDialog({
+    required this.repository,
+    required this.budgetId,
+  });
+
+  final BudgetRepository repository;
+  final int budgetId;
+
+  @override
+  State<_ExpenseDialog> createState() => _ExpenseDialogState();
+}
+
+class _ExpenseDialogState extends State<_ExpenseDialog> {
+  final _nameController = TextEditingController();
+  final _amountController = TextEditingController();
+  DateTime _expenseDate = DateTime.now();
+  String? _errorMessage;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _expenseDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      setState(() => _expenseDate = picked);
+    }
+  }
+
+  Future<void> _save() async {
+    final name = _nameController.text.trim();
+    final amount = CurrencyInputFormatter.parse(_amountController.text);
+    if (name.isEmpty || amount <= 0) {
+      setState(() {
+        _errorMessage = 'Nama dan nominal pengeluaran wajib diisi.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await widget.repository.createExpense(
+        Expense(
+          budgetId: widget.budgetId,
+          name: name,
+          amount: amount,
+          date: _expenseDate,
         ),
-        icon: const Icon(Icons.add, size: 22),
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorMessage = 'Gagal menyimpan: $error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
       ),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              Icons.receipt_long,
+              color: theme.colorScheme.primary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Text(
+            'Tambah Pengeluaran',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 6),
+            TextField(
+              controller: _nameController,
+              style: const TextStyle(fontSize: 15),
+              decoration: const InputDecoration(
+                labelText: 'Nama Pengeluaran',
+                hintText: 'Cth: Membeli sembako',
+                prefixIcon: Icon(Icons.shopping_cart_outlined, size: 22),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _amountController,
+              style: const TextStyle(fontSize: 15),
+              keyboardType: TextInputType.number,
+              inputFormatters: [CurrencyInputFormatter()],
+              decoration: const InputDecoration(
+                labelText: 'Nominal',
+                hintText: 'Cth: 50.000',
+                prefixText: 'Rp ',
+                prefixIcon: Icon(Icons.payments_outlined, size: 22),
+              ),
+            ),
+            const SizedBox(height: 14),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                side: BorderSide(
+                  color: theme.colorScheme.outline.withValues(alpha: 0.5),
+                ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: Icon(
+                Icons.calendar_today,
+                color: theme.colorScheme.primary,
+                size: 20,
+              ),
+              title: const Text('Tanggal', style: TextStyle(fontSize: 13)),
+              subtitle: Text(
+                AppFormatters.shortDate(_expenseDate),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              onTap: _pickDate,
+            ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _errorMessage!,
+                style: TextStyle(
+                  color: theme.colorScheme.error,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context, false),
+          child: const Text('Batal', style: TextStyle(fontSize: 15)),
+        ),
+        FilledButton(
+          onPressed: _isSaving ? null : _save,
+          child: _isSaving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Simpan', style: TextStyle(fontSize: 15)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog for topping up the period's income.
+class _IncomeDialog extends StatefulWidget {
+  const _IncomeDialog({
+    required this.repository,
+    required this.budgetId,
+  });
+
+  final BudgetRepository repository;
+  final int budgetId;
+
+  @override
+  State<_IncomeDialog> createState() => _IncomeDialogState();
+}
+
+class _IncomeDialogState extends State<_IncomeDialog> {
+  final _amountController = TextEditingController();
+  String? _errorMessage;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final amount = CurrencyInputFormatter.parse(_amountController.text);
+    if (amount <= 0) {
+      setState(() => _errorMessage = 'Masukkan nominal pemasukan.');
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await widget.repository.addIncome(widget.budgetId, amount);
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorMessage = 'Gagal menyimpan: $error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              Icons.savings_outlined,
+              color: theme.colorScheme.primary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Text(
+            'Tambah Pemasukan',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 6),
+            TextField(
+              controller: _amountController,
+              style: const TextStyle(fontSize: 15),
+              keyboardType: TextInputType.number,
+              inputFormatters: [CurrencyInputFormatter()],
+              decoration: const InputDecoration(
+                labelText: 'Nominal Pemasukan',
+                hintText: 'Cth: 500.000',
+                prefixText: 'Rp ',
+                prefixIcon: Icon(Icons.savings_outlined, size: 22),
+              ),
+            ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _errorMessage!,
+                style: TextStyle(
+                  color: theme.colorScheme.error,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context, false),
+          child: const Text('Batal', style: TextStyle(fontSize: 15)),
+        ),
+        FilledButton(
+          onPressed: _isSaving ? null : _save,
+          child: _isSaving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Simpan', style: TextStyle(fontSize: 15)),
+        ),
+      ],
     );
   }
 }

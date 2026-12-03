@@ -85,6 +85,75 @@ void main() {
     expect(expenses.first.amount, 5000);
   });
 
+  test('adds top-up income to the active period', () async {
+    final budgetId = await createBudget();
+
+    await repository.addIncome(budgetId, 250000);
+
+    final budget = await repository.getBudget(budgetId);
+    expect(budget!.income, 5250000);
+  });
+
+  test('carries the remaining money into the next period and archives it',
+      () async {
+    final firstId = await createBudget();
+    await repository.createExpense(
+      Expense(
+        budgetId: firstId,
+        name: 'Makan',
+        amount: 1200000,
+        date: DateTime(2026, 12, 5),
+      ),
+    );
+
+    final secondId = await repository.createBudget(
+      Budget(
+        title: 'Gaji Januari',
+        startDate: DateTime(2027, 1, 1),
+        endDate: DateTime(2027, 1, 31),
+        income: 4000000,
+      ),
+    );
+
+    final budgets = await repository.getBudgets();
+    expect(budgets.first.id, secondId);
+    expect(budgets.first.income, 4000000 + 3800000);
+    expect(budgets.first.archived, isFalse);
+
+    final archived = budgets.last;
+    expect(archived.id, firstId);
+    expect(archived.archived, isTrue);
+
+    // The archived period keeps its own numbers for history.
+    expect(archived.income, 5000000);
+    expect((await repository.getExpenses(firstId)).single.amount, 1200000);
+  });
+
+  test('archived periods reject new entries', () async {
+    final firstId = await createBudget();
+    await repository.createBudget(
+      Budget(
+        title: 'Gaji Januari',
+        startDate: DateTime(2027, 1, 1),
+        endDate: DateTime(2027, 1, 31),
+        income: 4000000,
+      ),
+    );
+
+    await expectLater(
+      repository.createExpense(
+        Expense(
+          budgetId: firstId,
+          name: 'Terlambat',
+          amount: 1000,
+          date: DateTime(2026, 12, 31),
+        ),
+      ),
+      throwsStateError,
+    );
+    expect(await repository.getExpenses(firstId), isEmpty);
+  });
+
   test('deleting a budget also deletes its expenses', () async {
     final budgetId = await createBudget();
     await repository.createExpense(
@@ -152,5 +221,49 @@ void main() {
       indexes.map((row) => row['name']),
       contains('idx_expenses_budget_date'),
     );
+
+    expect(budgets.single.archived, isFalse);
+  });
+
+  test('upgrading a v2 database adds the archived flag', () async {
+    final tempDir = await databaseFactoryFfi.getDatabasesPath();
+    final path =
+        '$tempDir/upgrade_v2_test_${DateTime.now().microsecondsSinceEpoch}.db';
+
+    final v2 = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 2,
+        onCreate: (db, version) async {
+          await db.execute(
+            'CREATE TABLE budgets (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+            'title TEXT NOT NULL, startDate TEXT NOT NULL, '
+            'endDate TEXT NOT NULL, income REAL NOT NULL)',
+          );
+          await db.execute(
+            'CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+            'budgetId INTEGER NOT NULL, name TEXT NOT NULL, '
+            'amount REAL NOT NULL, date TEXT NOT NULL)',
+          );
+          await db.execute(
+            'CREATE INDEX idx_expenses_budget_date '
+            'ON expenses (budgetId, date)',
+          );
+        },
+      ),
+    );
+    await v2.insert('budgets', {
+      'title': 'Rekap Lama',
+      'startDate': '2026-01-01',
+      'endDate': '2026-01-31',
+      'income': 1000000,
+    });
+    await v2.close();
+
+    final upgraded = await AppDatabase.openWith(databaseFactoryFfi, path);
+    addTearDown(upgraded.close);
+
+    final budgets = await BudgetRepository(upgraded.db).getBudgets();
+    expect(budgets.single.archived, isFalse);
   });
 }

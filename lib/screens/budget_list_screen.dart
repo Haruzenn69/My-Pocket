@@ -278,25 +278,56 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
-                        child: Text(
-                          budget.title,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                budget.title,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                            if (budget.archived) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme
+                                      .surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'Arsip',
+                                  style: theme.textTheme.bodySmall
+                                      ?.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (!budget.archived)
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          tooltip: 'Hapus rekap',
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 22,
+                            color: Colors.redAccent,
                           ),
+                          onPressed: () => _deleteBudget(budget),
                         ),
-                      ),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        tooltip: 'Hapus rekap',
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          size: 22,
-                          color: Colors.redAccent,
-                        ),
-                        onPressed: () => _deleteBudget(budget),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 6),

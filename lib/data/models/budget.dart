@@ -7,6 +7,7 @@ class Budget {
     required this.startDate,
     required this.endDate,
     required this.income,
+    this.archived = false,
   });
 
   final int? id;
@@ -15,6 +16,9 @@ class Budget {
   final DateTime endDate;
   final double income;
 
+  /// Archived periods are kept for history and cannot be edited.
+  final bool archived;
+
   factory Budget.fromMap(Map<String, Object?> map) {
     return Budget(
       id: map['id'] as int?,
@@ -22,6 +26,7 @@ class Budget {
       startDate: DateTime.parse(map['startDate'] as String),
       endDate: DateTime.parse(map['endDate'] as String),
       income: (map['income'] as num).toDouble(),
+      archived: (map['archived'] as int? ?? 0) == 1,
     );
   }
 
@@ -33,6 +38,7 @@ class Budget {
       'startDate': isoDate(startDate),
       'endDate': isoDate(endDate),
       'income': income,
+      'archived': archived ? 1 : 0,
     };
   }
 }

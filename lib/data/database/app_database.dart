@@ -12,8 +12,8 @@ class AppDatabase {
 
   final Database db;
 
-  /// v2 adds the expenses index and enables foreign keys on new connections.
-  static const int schemaVersion = 2;
+  /// v2 adds the expenses index, v3 adds the budgets "archived" flag.
+  static const int schemaVersion = 3;
 
   static Future<AppDatabase> open({
     String databaseName = defaultDatabaseFileName,
@@ -44,6 +44,9 @@ class AppDatabase {
           if (oldVersion < 2) {
             await _createIndexes(db);
           }
+          if (oldVersion < 3) {
+            await _addArchivedColumn(db);
+          }
         },
       ),
     );
@@ -59,7 +62,8 @@ class AppDatabase {
         title TEXT NOT NULL,
         startDate TEXT NOT NULL,
         endDate TEXT NOT NULL,
-        income REAL NOT NULL
+        income REAL NOT NULL,
+        archived INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -82,5 +86,16 @@ class AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_expenses_budget_date '
       'ON expenses (budgetId, date)',
     );
+  }
+
+  static Future<void> _addArchivedColumn(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(budgets)');
+    final hasArchived = columns.any((row) => row['name'] == 'archived');
+    if (!hasArchived) {
+      await db.execute(
+        'ALTER TABLE budgets '
+        'ADD COLUMN archived INTEGER NOT NULL DEFAULT 0',
+      );
+    }
   }
 }

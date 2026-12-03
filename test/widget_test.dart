@@ -119,6 +119,58 @@ void main() {
     expect(await repository.getBudgets(), isEmpty);
   });
 
+  testWidgets('adds income from the detail screen', (tester) async {
+    await repository.createBudget(
+      Budget(
+        title: 'Gaji Desember',
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 31),
+        income: 5000000,
+      ),
+    );
+
+    await pumpApp(tester);
+    await tester.tap(find.text('Gaji Desember'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tambah Pemasukan'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '500000');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pemasukan: Rp 5.500.000'), findsOneWidget);
+    expect((await repository.getBudgets()).single.income, 5500000);
+  });
+
+  testWidgets('cancels the expense dialog without crashing', (tester) async {
+    await repository.createBudget(
+      Budget(
+        title: 'Gaji Desember',
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 31),
+        income: 5000000,
+      ),
+    );
+
+    await pumpApp(tester);
+    await tester.tap(find.text('Gaji Desember'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tambah Pengeluaran'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(1), '120000');
+    await tester.pump();
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Belum ada pengeluaran.'), findsOneWidget);
+  });
+
   testWidgets('deletes a budget after confirmation', (tester) async {
     await repository.createBudget(
       Budget(

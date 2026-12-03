@@ -20,7 +20,24 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
   final _incomeController = TextEditingController();
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime.now().add(const Duration(days: 30));
+  BudgetCarryOver? _carryOver;
   bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCarryOver();
+  }
+
+  Future<void> _loadCarryOver() async {
+    try {
+      final carryOver = await widget.repository.getCarryOver();
+      if (!mounted) return;
+      setState(() => _carryOver = carryOver);
+    } catch (_) {
+      // The form still works without the carry-over hint.
+    }
+  }
 
   @override
   void dispose() {
@@ -140,6 +157,7 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                         inputFormatters: [CurrencyInputFormatter()],
                         decoration: const InputDecoration(
                           labelText: 'Total Pemasukan',
+                          prefixText: 'Rp ',
                           prefixIcon: Icon(
                             Icons.account_balance_wallet_outlined,
                             size: 22,
@@ -152,6 +170,41 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                           return amount <= 0 ? 'Masukkan nominal valid' : null;
                         },
                       ),
+                      if (_carryOver != null &&
+                          _carryOver!.amount != 0) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer
+                                .withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.sync_alt,
+                                size: 18,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Sisa uang ${_carryOver!.fromTitle} '
+                                  'sebesar '
+                                  '${AppFormatters.rupiah(_carryOver!.amount)} '
+                                  'otomatis ditambahkan ke pemasukan '
+                                  'rekap baru. Rekap lama akan diarsipkan '
+                                  'dan hanya bisa dilihat.',
+                                  style: theme.textTheme.bodySmall
+                                      ?.copyWith(fontSize: 12.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
