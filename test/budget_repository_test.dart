@@ -1,0 +1,156 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_pocket/data/budget_repository.dart';
+import 'package:my_pocket/data/database/app_database.dart';
+import 'package:my_pocket/data/models/budget.dart';
+import 'package:my_pocket/data/models/expense.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  sqfliteFfiInit();
+
+  late AppDatabase database;
+  late BudgetRepository repository;
+
+  setUp(() async {
+    database =
+        await AppDatabase.openWith(databaseFactoryFfi, inMemoryDatabasePath);
+    repository = BudgetRepository(database.db);
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  Future<int> createBudget() {
+    return repository.createBudget(
+      Budget(
+        title: 'Gaji Desember',
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 31),
+        income: 5000000,
+      ),
+    );
+  }
+
+  test('creates and reads back a budget', () async {
+    final id = await createBudget();
+
+    final budgets = await repository.getBudgets();
+    expect(budgets, hasLength(1));
+    expect(budgets.single.id, id);
+    expect(budgets.single.title, 'Gaji Desember');
+    expect(budgets.single.income, 5000000);
+
+    final budget = await repository.getBudget(id);
+    expect(budget, isNotNull);
+    expect(budget!.startDate, DateTime(2026, 12, 1));
+    expect(budget.endDate, DateTime(2026, 12, 31));
+    expect(await repository.getBudget(id + 1), isNull);
+  });
+
+  test('lists expenses newest date first, then newest insert first', () async {
+    final budgetId = await createBudget();
+
+    await repository.createExpense(
+      Expense(
+        budgetId: budgetId,
+        name: 'Lama',
+        amount: 10000,
+        date: DateTime(2026, 12, 2),
+      ),
+    );
+    await repository.createExpense(
+      Expense(
+        budgetId: budgetId,
+        name: 'Baru',
+        amount: 25000,
+        date: DateTime(2026, 12, 20),
+      ),
+    );
+    await repository.createExpense(
+      Expense(
+        budgetId: budgetId,
+        name: 'Sama Tanggal',
+        amount: 5000,
+        date: DateTime(2026, 12, 20),
+      ),
+    );
+
+    final expenses = await repository.getExpenses(budgetId);
+    expect(expenses.map((expense) => expense.name), [
+      'Sama Tanggal',
+      'Baru',
+      'Lama',
+    ]);
+    expect(expenses.first.amount, 5000);
+  });
+
+  test('deleting a budget also deletes its expenses', () async {
+    final budgetId = await createBudget();
+    await repository.createExpense(
+      Expense(
+        budgetId: budgetId,
+        name: 'Makan',
+        amount: 30000,
+        date: DateTime(2026, 12, 5),
+      ),
+    );
+
+    await repository.deleteBudget(budgetId);
+
+    expect(await repository.getBudgets(), isEmpty);
+    expect(await repository.getExpenses(budgetId), isEmpty);
+    expect(
+      await database.db.query('expenses'),
+      isEmpty,
+      reason: 'foreign key cascade should remove expenses',
+    );
+  });
+
+  test('upgrading an empty v1 database keeps data and adds the index',
+      () async {
+    final tempDir = await databaseFactoryFfi.getDatabasesPath();
+    final path =
+        '$tempDir/upgrade_test_${DateTime.now().microsecondsSinceEpoch}.db';
+
+    final v1 = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, version) async {
+          await db.execute(
+            'CREATE TABLE budgets (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+            'title TEXT NOT NULL, startDate TEXT NOT NULL, '
+            'endDate TEXT NOT NULL, income REAL NOT NULL)',
+          );
+          await db.execute(
+            'CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+            'budgetId INTEGER NOT NULL, name TEXT NOT NULL, '
+            'amount REAL NOT NULL, date TEXT NOT NULL)',
+          );
+        },
+      ),
+    );
+    await v1.insert('budgets', {
+      'title': 'Rekap Lama',
+      'startDate': '2026-01-01',
+      'endDate': '2026-01-31',
+      'income': 1000000,
+    });
+    await v1.close();
+
+    final upgraded = await AppDatabase.openWith(databaseFactoryFfi, path);
+    addTearDown(upgraded.close);
+
+    final budgets = await BudgetRepository(upgraded.db).getBudgets();
+    expect(budgets.single.title, 'Rekap Lama');
+
+    final indexes = await upgraded.db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'index'",
+    );
+    expect(
+      indexes.map((row) => row['name']),
+      contains('idx_expenses_budget_date'),
+    );
+  });
+}
