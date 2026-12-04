@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_formatters.dart';
+import '../core/backup_files.dart';
 import '../data/budget_repository.dart';
 import '../data/models/budget.dart';
 import '../widgets/confirm_dialog.dart';
@@ -13,11 +14,15 @@ class BudgetListScreen extends StatefulWidget {
     required this.repository,
     required this.themeMode,
     required this.onThemeModeChanged,
+    required this.systemColorsEnabled,
+    required this.onSystemColorsChanged,
   });
 
   final BudgetRepository repository;
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeModeChanged;
+  final bool systemColorsEnabled;
+  final ValueChanged<bool> onSystemColorsChanged;
 
   @override
   State<BudgetListScreen> createState() => _BudgetListScreenState();
@@ -25,6 +30,7 @@ class BudgetListScreen extends StatefulWidget {
 
 class _BudgetListScreenState extends State<BudgetListScreen> {
   List<Budget> _budgets = const [];
+  Map<int, double> _expenseTotals = const {};
   bool _isLoading = true;
   Object? _error;
 
@@ -41,9 +47,11 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
     });
     try {
       final budgets = await widget.repository.getBudgets();
+      final totals = await widget.repository.getExpenseTotals();
       if (!mounted) return;
       setState(() {
         _budgets = budgets;
+        _expenseTotals = totals;
         _isLoading = false;
       });
     } catch (error) {
@@ -95,15 +103,115 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
       await _loadBudgets();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menghapus rekap: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menghapus rekap: $error')));
     }
   }
 
   void _toggleTheme() {
     final isDark = widget.themeMode == ThemeMode.dark;
     widget.onThemeModeChanged(isDark ? ThemeMode.light : ThemeMode.dark);
+  }
+
+  Future<void> _showColorSettings() async {
+    var enabled = widget.systemColorsEnabled;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Warna Aplikasi'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ikuti warna wallpaper'),
+                value: enabled,
+                onChanged: (value) {
+                  setDialogState(() => enabled = value);
+                  widget.onSystemColorsChanged(value);
+                },
+              ),
+              Text(
+                'Mengikuti palet Material You yang diambil sistem dari '
+                'wallpaper (Android 12+). Bila perangkat tidak '
+                'menyediakannya, aplikasi memakai hijau MyPocket.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Tutup'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _exportData() async {
+    final fileName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) =>
+          _ExportDialog(defaultName: BackupFiles.defaultFileName()),
+    );
+    if (fileName == null || !mounted) return;
+
+    try {
+      final data = await widget.repository.exportData();
+      final location = await BackupFiles.saveToDownloads(
+        fileName: fileName,
+        data: data,
+      );
+      _showMessage('Rekap diekspor ke $location');
+    } catch (error) {
+      _showMessage('Gagal mengekspor: $error');
+    }
+  }
+
+  Future<void> _importData() async {
+    final Map<String, Object?>? data;
+    try {
+      data = await BackupFiles.pickBackup();
+    } catch (error) {
+      _showMessage('Gagal membaca file: $error');
+      return;
+    }
+    if (data == null || !mounted) return;
+
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Impor rekap?',
+      message:
+          'Rekap dari file akan ditambahkan ke data saat ini. Rekap yang '
+          'sama (nama dan periode) dilewati. Rekap hasil impor menjadi arsip, '
+          'kecuali belum ada rekap aktif sama sekali.',
+      confirmLabel: 'Impor',
+    );
+    if (!confirmed) return;
+
+    try {
+      final summary = await widget.repository.importData(data);
+      await _loadBudgets();
+      _showMessage(
+        '${summary.imported} rekap dan ${summary.expenses} pengeluaran '
+        'diimpor, ${summary.skipped} rekap dilewati.',
+      );
+    } catch (error) {
+      _showMessage('Gagal mengimpor: $error');
+    }
   }
 
   @override
@@ -158,15 +266,60 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                       ),
                     ],
                   ),
-                  IconButton(
-                    icon: Icon(
-                      widget.themeMode == ThemeMode.dark
-                          ? Icons.light_mode_outlined
-                          : Icons.dark_mode_outlined,
-                      size: 24,
-                    ),
-                    onPressed: _toggleTheme,
-                    tooltip: 'Ganti Tema',
+                  Row(
+                    children: [
+                      PopupMenuButton<_BackupAction>(
+                        tooltip: 'Data rekap',
+                        icon: const Icon(Icons.more_vert, size: 24),
+                        onSelected: (action) {
+                          switch (action) {
+                            case _BackupAction.export:
+                              _exportData();
+                            case _BackupAction.import:
+                              _importData();
+                          }
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: _BackupAction.export,
+                            child: ListTile(
+                              leading: Icon(Icons.upload_file_outlined),
+                              title: Text('Ekspor data'),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _BackupAction.import,
+                            child: ListTile(
+                              leading: Icon(Icons.file_download_outlined),
+                              title: Text('Impor data'),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ],
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.palette_outlined,
+                          size: 24,
+                          color: widget.systemColorsEnabled
+                              ? theme.colorScheme.primary
+                              : null,
+                        ),
+                        onPressed: _showColorSettings,
+                        tooltip: 'Warna Aplikasi',
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          widget.themeMode == ThemeMode.dark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined,
+                          size: 24,
+                        ),
+                        onPressed: _toggleTheme,
+                        tooltip: 'Ganti Tema',
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -215,10 +368,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                 color: theme.colorScheme.error,
               ),
               const SizedBox(height: 12),
-              Text(
-                'Gagal memuat data',
-                style: theme.textTheme.titleMedium,
-              ),
+              Text('Gagal memuat data', style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               Text(
                 '$_error',
@@ -264,6 +414,12 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
       itemCount: _budgets.length,
       itemBuilder: (context, index) {
         final budget = _budgets[index];
+        final spent = _expenseTotals[budget.id] ?? 0;
+        final remaining = budget.income - spent;
+        final remainingPercent = budget.income > 0
+            ? (remaining / budget.income).clamp(0.0, 1.0)
+            : 0.0;
+        final isLow = remainingPercent <= 0.2;
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
           child: InkWell(
@@ -297,18 +453,16 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme
-                                      .surfaceContainerHighest,
+                                  color:
+                                      theme.colorScheme.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
                                   'Arsip',
-                                  style: theme.textTheme.bodySmall
-                                      ?.copyWith(
+                                  style: theme.textTheme.bodySmall?.copyWith(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme
-                                        .onSurfaceVariant,
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
@@ -321,10 +475,10 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           tooltip: 'Hapus rekap',
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline,
                             size: 22,
-                            color: Colors.redAccent,
+                            color: theme.colorScheme.error,
                           ),
                           onPressed: () => _deleteBudget(budget),
                         ),
@@ -352,35 +506,63 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Pemasukan',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 14,
-                          ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Sisa',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 13,
                         ),
-                        Text(
-                          AppFormatters.rupiah(budget.income),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.primary,
-                            fontSize: 15,
-                          ),
+                      ),
+                      Text(
+                        AppFormatters.rupiah(remaining),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: remaining >= 0
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.error,
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: LinearProgressIndicator(
+                      value: remainingPercent,
+                      minHeight: 8,
+                      backgroundColor:
+                          theme.colorScheme.surfaceContainerHighest,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        isLow
+                            ? theme.colorScheme.error
+                            : theme.colorScheme.primary,
+                      ),
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Pemasukan ${AppFormatters.rupiah(budget.income)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        'Keluar ${AppFormatters.rupiah(spent)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -388,6 +570,78 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+enum _BackupAction { export, import }
+
+/// Asks for the file name of an export. Returns null when cancelled; the
+/// chosen name is sanitized again by [BackupFiles] before saving.
+class _ExportDialog extends StatefulWidget {
+  const _ExportDialog({required this.defaultName});
+
+  final String defaultName;
+
+  @override
+  State<_ExportDialog> createState() => _ExportDialogState();
+}
+
+class _ExportDialogState extends State<_ExportDialog> {
+  final _nameController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController.text = widget.defaultName;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    Navigator.pop(context, BackupFiles.sanitizeFileName(_nameController.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Ekspor Data Rekap'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'File disimpan ke folder Download di perangkat ini.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _nameController,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _save(),
+            decoration: InputDecoration(
+              labelText: 'Nama file',
+              prefixIcon: const Icon(Icons.description_outlined, size: 22),
+              suffixText: '.${BackupFiles.extension}',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Simpan')),
+      ],
     );
   }
 }

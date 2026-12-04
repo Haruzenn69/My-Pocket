@@ -44,6 +44,9 @@ dependencies:
   shared_preferences: ^2.5.3
   path_provider: ^2.1.6
   sqflite_common: ^2.5.17
+  file_picker: ^13.4.1
+  file_saver: ^0.7.0
+  dynamic_color: ^2.1.0
 
 dev_dependencies:
   flutter_test:
@@ -110,3 +113,6 @@ flutter_launcher_icons:
   min_sdk_android: 21
   adaptive_icon_background: "#2E7D32"
   adaptive_icon_foreground: "assets/icon/wallet_icon.png"
+  # Monochrome layer lets Android 13+ themed icons tint the launcher icon
+  # with the wallpaper palette (adaptive color).
+  adaptive_icon_monochrome: "assets/icon/wallet_icon_monochrome.png"

@@ -263,8 +263,9 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
           if (_isArchived)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -299,10 +300,10 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -322,78 +323,92 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w500,
                               fontSize: 13,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Sisa Uang',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 14,
-                          ),
-                        ),
-                        Text(
-                          AppFormatters.rupiah(remaining),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: remaining >= 0
-                                ? theme.colorScheme.primary
-                                : Colors.redAccent,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 18),
+                    Text(
+                      'Sisa Uang',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 2),
+                    Text(
+                      AppFormatters.rupiah(remaining),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 32,
+                        letterSpacing: -0.8,
+                        color: remaining >= 0
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(100),
                       child: LinearProgressIndicator(
                         value: remainingPercent,
-                        minHeight: 10,
+                        minHeight: 12,
                         backgroundColor:
                             theme.colorScheme.surfaceContainerHighest,
                         valueColor: AlwaysStoppedAnimation<Color>(
                           isLow
-                              ? Colors.redAccent
+                              ? theme.colorScheme.error
                               : theme.colorScheme.primary,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${(remainingPercent * 100).round()}% sisa dari '
+                      'pemasukan',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Pemasukan: '
-                          '${AppFormatters.rupiah(budget.income)}',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 13,
+                        Expanded(
+                          child: _AmountPill(
+                            label: 'Pemasukan',
+                            amount: budget.income,
+                            color: theme.colorScheme.primary,
                           ),
                         ),
-                        Text(
-                          'Keluar: ${AppFormatters.rupiah(totalExpense)}',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.redAccent,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _AmountPill(
+                            label: 'Keluar',
+                            amount: totalExpense,
+                            color: theme.colorScheme.error,
                           ),
                         ),
                       ],
                     ),
+                    if (!_isArchived) ...[
+                      const SizedBox(height: 16),
+                      FilledButton.tonalIcon(
+                        onPressed: _showAddIncomeDialog,
+                        icon: const Icon(Icons.savings_outlined, size: 20),
+                        label: const Text('Tambah Pemasukan'),
+                      ),
+                    ],
                     if (highestExpense != null) ...[
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(10),
+                              .withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
                           '💡 Pengeluaran Terbesar: '
@@ -433,9 +448,10 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
               ],
             ),
           ),
-          Expanded(
-            child: _expenses.isEmpty
-                ? Center(
+          _expenses.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: Center(
                     child: Text(
                       'Belum ada pengeluaran.',
                       style: theme.textTheme.bodyMedium?.copyWith(
@@ -443,10 +459,13 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                         fontSize: 14,
                       ),
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _expenses.length,
+                  ),
+                )
+              : ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: _expenses.length,
                     itemBuilder: (context, index) {
                       final expense = _expenses[index];
                       return Card(
@@ -475,9 +494,9 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                             children: [
                               Text(
                                 AppFormatters.rupiah(expense.amount),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.redAccent,
+                                  color: theme.colorScheme.error,
                                   fontSize: 14,
                                 ),
                               ),
@@ -486,10 +505,10 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
                                   tooltip: 'Hapus pengeluaran',
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline,
                                     size: 20,
-                                    color: Colors.grey,
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                   onPressed: () => _deleteExpense(expense),
                                 ),
@@ -497,45 +516,19 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                           ),
                         ),
                       );
-                    },
+                                        },
                   ),
-          ),
         ],
       ),
+      ),
+
       floatingActionButton: _isArchived
           ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                FloatingActionButton.extended(
-                  heroTag: 'add_income',
-                  onPressed: _showAddIncomeDialog,
-                  backgroundColor: theme.colorScheme.secondaryContainer,
-                  foregroundColor: theme.colorScheme.onSecondaryContainer,
-                  label: const Text(
-                    'Tambah Pemasukan',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                  icon: const Icon(Icons.savings_outlined, size: 20),
-                ),
-                const SizedBox(height: 10),
-                FloatingActionButton.extended(
-                  heroTag: 'add_expense',
-                  onPressed: _showAddExpenseDialog,
-                  label: const Text(
-                    'Tambah Pengeluaran',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                  icon: const Icon(Icons.add, size: 22),
-                ),
-              ],
+          : FloatingActionButton.extended(
+              heroTag: 'add_expense',
+              onPressed: _showAddExpenseDialog,
+              label: const Text('Tambah Pengeluaran'),
+              icon: const Icon(Icons.add, size: 22),
             ),
     );
   }
@@ -858,6 +851,56 @@ class _IncomeDialogState extends State<_IncomeDialog> {
               : const Text('Simpan', style: TextStyle(fontSize: 15)),
         ),
       ],
+    );
+  }
+}
+
+/// Tonal block showing a labelled amount side by side.
+class _AmountPill extends StatelessWidget {
+  const _AmountPill({
+    required this.label,
+    required this.amount,
+    required this.color,
+  });
+
+  final String label;
+  final double amount;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              AppFormatters.rupiah(amount),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

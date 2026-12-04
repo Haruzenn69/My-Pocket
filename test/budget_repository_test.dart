@@ -266,4 +266,68 @@ void main() {
     final budgets = await BudgetRepository(upgraded.db).getBudgets();
     expect(budgets.single.archived, isFalse);
   });
+
+  test('exports everything and imports it into another database', () async {
+    final budgetId = await createBudget();
+    await repository.createExpense(
+      Expense(
+        budgetId: budgetId,
+        name: 'Makan',
+        amount: 25000,
+        date: DateTime(2026, 12, 2),
+      ),
+    );
+    await repository.addIncome(budgetId, 500000);
+
+    final data = await repository.exportData();
+    expect(data['budgets'], hasLength(1));
+
+    // Reopen a fresh in-memory database to simulate another install.
+    await database.close();
+    database =
+        await AppDatabase.openWith(databaseFactoryFfi, inMemoryDatabasePath);
+    repository = BudgetRepository(database.db);
+
+    final summary = await repository.importData(data);
+    expect(summary.imported, 1);
+    expect(summary.expenses, 1);
+    expect(summary.skipped, 0);
+
+    final imported = (await repository.getBudgets()).single;
+    expect(imported.title, 'Gaji Desember');
+    expect(imported.income, 5500000);
+    expect(imported.archived, isFalse);
+    final expenses = await repository.getExpenses(imported.id!);
+    expect(expenses.single.name, 'Makan');
+    expect(expenses.single.amount, 25000);
+  });
+
+  test('import skips periods that already exist', () async {
+    await createBudget();
+    final data = await repository.exportData();
+
+    final summary = await repository.importData(data);
+    expect(summary.imported, 0);
+    expect(summary.skipped, 1);
+    expect(await repository.getBudgets(), hasLength(1));
+  });
+
+  test('rejects files that are not a MyPocket backup', () async {
+    await expectLater(
+      repository.importData({'hello': 'world'}),
+      throwsFormatException,
+    );
+    await expectLater(
+      repository.importData(const []),
+      throwsFormatException,
+    );
+    await expectLater(
+      repository.importData(<String, Object?>{
+        'budgets': [
+          {'title': 'Tanpa tanggal', 'income': 1000},
+        ],
+      }),
+      throwsFormatException,
+    );
+  });
 }

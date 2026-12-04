@@ -12,6 +12,7 @@ Future<void> main() async {
   await initializeDateFormatting('id_ID');
 
   final themeMode = await AppSettings.loadThemeMode();
+  final systemColors = await AppSettings.loadSystemColorsEnabled() ?? true;
 
   try {
     final database = await AppDatabase.open();
@@ -19,6 +20,7 @@ Future<void> main() async {
       MyPocketApp(
         repository: BudgetRepository(database.db),
         initialThemeMode: themeMode,
+        initialSystemColors: systemColors,
       ),
     );
   } catch (error) {

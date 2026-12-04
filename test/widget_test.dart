@@ -140,7 +140,7 @@ void main() {
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pemasukan: Rp 5.500.000'), findsOneWidget);
+    expect(find.text('Rp 5.500.000'), findsWidgets);
     expect((await repository.getBudgets()).single.income, 5500000);
   });
 

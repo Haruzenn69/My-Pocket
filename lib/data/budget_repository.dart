@@ -11,6 +11,23 @@ class BudgetCarryOver {
   final String fromTitle;
 }
 
+/// How many periods a backup file added to (or skipped because they already
+/// existed in) the database.
+class BackupImportSummary {
+  const BackupImportSummary({
+    required this.imported,
+    required this.skipped,
+    required this.expenses,
+  });
+
+  final int imported;
+  final int skipped;
+  final int expenses;
+}
+
+/// Version of the portable backup format written by [BudgetRepository.exportData].
+const backupFormatVersion = 1;
+
 /// All budget and expense persistence goes through this class.
 class BudgetRepository {
   BudgetRepository(this._db);
@@ -124,6 +141,144 @@ class BudgetRepository {
           '(SELECT id FROM budgets WHERE archived = 0)',
       whereArgs: [id],
     );
+  }
+
+  /// Total spent per period, keyed by budget id.
+  Future<Map<int, double>> getExpenseTotals() async {
+    final rows = await _db.rawQuery(
+      'SELECT budgetId, COALESCE(SUM(amount), 0) AS total '
+      'FROM expenses GROUP BY budgetId',
+    );
+    return {
+      for (final row in rows)
+        row['budgetId'] as int: (row['total'] as num).toDouble(),
+    };
+  }
+
+  /// Everything the app stores, ready to be encoded as JSON.
+  Future<Map<String, Object?>> exportData() async {
+    final budgets = await _db.query('budgets', orderBy: 'startDate ASC, id ASC');
+    final expenses = await _db.query('expenses', orderBy: 'date ASC, id ASC');
+
+    final expensesByBudget = <int, List<Map<String, Object?>>>{};
+    for (final expense in expenses) {
+      (expensesByBudget[expense['budgetId'] as int] ??= []).add({
+        'name': expense['name'],
+        'amount': expense['amount'],
+        'date': expense['date'],
+      });
+    }
+
+    return {
+      'app': 'my_pocket',
+      'version': backupFormatVersion,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'budgets': [
+        for (final budget in budgets)
+          {
+            'title': budget['title'],
+            'startDate': budget['startDate'],
+            'endDate': budget['endDate'],
+            'income': budget['income'],
+            'archived': budget['archived'],
+            'expenses': expensesByBudget[budget['id']] ?? const [],
+          },
+      ],
+    };
+  }
+
+  /// Adds every period of a backup file. Periods that already exist (same
+  /// title and dates) are skipped, so importing the same file twice is safe.
+  ///
+  /// Imported periods become archives unless the database has no active period
+  /// at all — then the archive flags of the file are kept, which makes a
+  /// restore on a fresh install behave exactly like the original data.
+  Future<BackupImportSummary> importData(Object? raw) async {
+    final data = _asMap(raw, 'Isi file');
+    final entries = data['budgets'];
+    if (entries is! List) {
+      throw const FormatException('File tidak berisi daftar rekap.');
+    }
+
+    final keepFlags = await getActiveBudget() == null;
+    var imported = 0;
+    var skipped = 0;
+    var insertedExpenses = 0;
+
+    await _db.transaction((txn) async {
+      for (final entry in entries) {
+        final item = _asMap(entry, 'Rekap');
+        final title = _asText(item['title'], 'Nama rekap');
+        final startDate = _asDate(item['startDate'], 'Tanggal mulai');
+        final endDate = _asDate(item['endDate'], 'Tanggal selesai');
+        final income = _asNumber(item['income'], 'Pemasukan');
+
+        final existing = await txn.query(
+          'budgets',
+          where: 'title = ? AND startDate = ? AND endDate = ?',
+          whereArgs: [title, isoDate(startDate), isoDate(endDate)],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          skipped++;
+          continue;
+        }
+
+        final isArchived = !keepFlags || item['archived'] == 1;
+        final budgetId = await txn.insert('budgets', {
+          'title': title,
+          'startDate': isoDate(startDate),
+          'endDate': isoDate(endDate),
+          'income': income,
+          'archived': isArchived ? 1 : 0,
+        });
+
+        final expenses = item['expenses'];
+        if (expenses is List) {
+          for (final expenseEntry in expenses) {
+            final expense = _asMap(expenseEntry, 'Pengeluaran');
+            await txn.insert('expenses', {
+              'budgetId': budgetId,
+              'name': _asText(expense['name'], 'Nama pengeluaran'),
+              'amount': _asNumber(expense['amount'], 'Nominal pengeluaran'),
+              'date': isoDate(_asDate(expense['date'], 'Tanggal pengeluaran')),
+            });
+            insertedExpenses++;
+          }
+        }
+        imported++;
+      }
+    });
+
+    return BackupImportSummary(
+      imported: imported,
+      skipped: skipped,
+      expenses: insertedExpenses,
+    );
+  }
+
+  static Map<String, Object?> _asMap(Object? value, String label) {
+    if (value is Map<String, Object?>) return value;
+    if (value is Map) return value.cast<String, Object?>();
+    throw FormatException('$label pada file tidak valid.');
+  }
+
+  static String _asText(Object? value, String label) {
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+    throw FormatException('$label pada file tidak valid.');
+  }
+
+  static double _asNumber(Object? value, String label) {
+    if (value is num) return value.toDouble();
+    throw FormatException('$label pada file tidak valid.');
+  }
+
+  static DateTime _asDate(Object? value, String label) {
+    if (value is String) {
+      final parsed = DateTime.tryParse(value);
+      if (parsed != null) return parsed;
+    }
+    throw FormatException('$label pada file tidak valid.');
   }
 
   Future<double> _totalExpenses(DatabaseExecutor db, int budgetId) async {
