@@ -37,8 +37,8 @@ My Pocket membantu kamu mengelola rekap keuangan per periode: mencatat pemasukan
 ## 🚀 Menjalankan
 
 ```bash
-git clone <repo-url>
-cd my_pocket
+git clone https://github.com/Haruzenn69/My-Pocket.git
+cd My-Pocket
 flutter pub get
 flutter run
 ```
