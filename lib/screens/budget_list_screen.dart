@@ -474,7 +474,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
       itemCount: _budgets.length,
       itemBuilder: (context, index) {
         final budget = _budgets[index];

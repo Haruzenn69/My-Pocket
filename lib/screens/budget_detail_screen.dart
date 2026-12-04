@@ -125,62 +125,292 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
     final pdf = pw.Document();
     final totalExpense = _totalExpense;
     final remaining = budget.income - totalExpense;
+    final exportedAt = DateTime.now();
+
+    // Kelompokkan pengeluaran dengan nama yang sama (trim + case-insensitive)
+    // agar nominalnya ditotal di PDF; daftar di aplikasi tetap per entri.
+    final groupedRows = () {
+      final grouped = <String, List<Expense>>{};
+      for (final expense in _expenses) {
+        grouped
+            .putIfAbsent(
+              expense.name.trim().toLowerCase(),
+              () => <Expense>[],
+            )
+            .add(expense);
+      }
+      return grouped.entries.map((entry) {
+        final items = entry.value;
+        final total = items.fold<double>(
+          0,
+          (sum, expense) => sum + expense.amount,
+        );
+        final dates = items.map((expense) => expense.date).toSet().toList()
+          ..sort();
+        return (name: items.first.name.trim(), total: total, dates: dates);
+      }).toList();
+    }();
+
+    final pagePink = PdfColor.fromHex('#FCE8EC');
+    final darkPink = PdfColor.fromHex('#AD1457');
+    final rose = PdfColor.fromHex('#F06292');
+    final cocoa = PdfColor.fromHex('#4A3A33');
+    final muted = PdfColor.fromHex('#806B60');
+    final borderPink = PdfColor.fromHex('#F8BBD0');
+    final cardSurface = PdfColor.fromHex('#FFFFFF');
+    final cardPink = PdfColor.fromHex('#F8BBD0');
+    final cardYellow = PdfColor.fromHex('#FFF9C4');
+    final cardBlue = PdfColor.fromHex('#BBDEFB');
+    final cardGreen = PdfColor.fromHex('#C8E6C9');
+    final danger = PdfColor.fromHex('#BD403B');
+    final lightRow = PdfColor.fromHex('#FCE4EC');
+
+    pw.Widget summaryCard(
+      String label,
+      String value,
+      PdfColor fill,
+      PdfColor accent,
+    ) {
+      return pw.Expanded(
+        child: pw.Container(
+          padding: const pw.EdgeInsets.all(12),
+          decoration: pw.BoxDecoration(
+            color: fill,
+            borderRadius: pw.BorderRadius.circular(12),
+          ),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                label,
+                style: pw.TextStyle(
+                  fontSize: 9,
+                  color: darkPink,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                value,
+                style: pw.TextStyle(
+                  fontSize: 12,
+                  color: accent,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(32),
+          buildBackground: (context) => pw.FullPage(
+            ignoreMargins: true,
+            child: pw.Container(color: pagePink),
+          ),
+        ),
+        footer: (context) => pw.Center(
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 8),
+            child: pw.Text(
+              'Halaman ${context.pageNumber} dari ${context.pagesCount}',
+              style: pw.TextStyle(fontSize: 8, color: muted),
+            ),
+          ),
+        ),
         build: (context) => [
-          pw.Text(
-            'Rekap Keuangan: ${budget.title}',
-            style: pw.TextStyle(
-              fontSize: 20,
-              fontWeight: pw.FontWeight.bold,
+          pw.Center(
+            child: pw.Text(
+              'REKAP KEUANGAN',
+              style: pw.TextStyle(
+                fontSize: 20,
+                fontWeight: pw.FontWeight.bold,
+                color: darkPink,
+                letterSpacing: 1.2,
+              ),
             ),
+          ),
+          pw.SizedBox(height: 2),
+          pw.Center(
+            child: pw.Text(
+              'BULAN INI - ${budget.title}',
+              style: pw.TextStyle(
+                fontSize: 10,
+                color: darkPink,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+          ),
+          pw.SizedBox(height: 2),
+          pw.Center(
+            child: pw.Text(
+              'Periode: ${AppFormatters.shortDate(budget.startDate)} s/d ${AppFormatters.shortDate(budget.endDate)}',
+              style: pw.TextStyle(fontSize: 9, color: muted),
+            ),
+          ),
+          pw.SizedBox(height: 16),
+          pw.Row(
+            children: [
+              summaryCard(
+                'Pemasukan',
+                AppFormatters.rupiah(budget.income),
+                cardPink,
+                darkPink,
+              ),
+              pw.SizedBox(width: 8),
+              summaryCard(
+                'Total Pengeluaran',
+                AppFormatters.rupiah(totalExpense),
+                cardYellow,
+                rose,
+              ),
+            ],
           ),
           pw.SizedBox(height: 8),
-          pw.Text(
-            'Periode: ${AppFormatters.shortDate(budget.startDate)} s/d '
-            '${AppFormatters.shortDate(budget.endDate)}',
+          pw.Row(
+            children: [
+              summaryCard(
+                'Sisa Uang',
+                AppFormatters.rupiah(remaining),
+                cardBlue,
+                remaining >= 0 ? darkPink : danger,
+              ),
+              pw.SizedBox(width: 8),
+              summaryCard(
+                'Jumlah Item',
+                '${groupedRows.length} item',
+                cardGreen,
+                cocoa,
+              ),
+            ],
           ),
-          pw.SizedBox(height: 12),
-          pw.Text('Pemasukan: ${AppFormatters.rupiah(budget.income)}'),
-          pw.Text(
-            'Total Pengeluaran: ${AppFormatters.rupiah(totalExpense)}',
-          ),
-          pw.Text(
-            'Sisa Uang: ${AppFormatters.rupiah(remaining)}',
-            style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-          ),
-          pw.SizedBox(height: 20),
-          pw.Text(
-            'Daftar Pengeluaran',
-            style: pw.TextStyle(
-              fontSize: 16,
-              fontWeight: pw.FontWeight.bold,
+          pw.SizedBox(height: 18),
+          pw.Container(
+            padding: const pw.EdgeInsets.all(12),
+            decoration: pw.BoxDecoration(
+              color: cardSurface,
+              borderRadius: pw.BorderRadius.circular(14),
+              border: pw.Border.all(color: borderPink, width: 1),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                pw.Center(
+                  child: pw.Text(
+                    'DAFTAR PENGELUARAN',
+                    style: pw.TextStyle(
+                      fontSize: 13,
+                      fontWeight: pw.FontWeight.bold,
+                      color: darkPink,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ),
+                pw.SizedBox(height: 8),
+                if (_expenses.isEmpty)
+                  pw.Text(
+                    'Belum ada pengeluaran.',
+                    style: pw.TextStyle(color: muted),
+                  )
+                else
+                  pw.TableHelper.fromTextArray(
+                    context: context,
+                    headers: ['No', 'Tanggal', 'Nama Pengeluaran', 'Nominal'],
+                    headerStyle: pw.TextStyle(
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.white,
+                      fontSize: 10,
+                    ),
+                    headerDecoration: pw.BoxDecoration(color: rose),
+                    headerPadding: const pw.EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 6,
+                    ),
+                    headerAlignments: {
+                      0: pw.Alignment.center,
+                      3: pw.Alignment.centerRight,
+                    },
+                    cellStyle: pw.TextStyle(fontSize: 9, color: cocoa),
+                    oddCellStyle: pw.TextStyle(fontSize: 9, color: cocoa),
+                    oddRowDecoration: pw.BoxDecoration(color: lightRow),
+                    rowDecoration: pw.BoxDecoration(color: cardSurface),
+                    cellPadding: const pw.EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    cellAlignments: {
+                      0: pw.Alignment.center,
+                      3: pw.Alignment.centerRight,
+                    },
+                    border: pw.TableBorder(
+                      horizontalInside: pw.BorderSide(
+                        color: borderPink,
+                        width: 0.5,
+                      ),
+                      bottom: pw.BorderSide(color: borderPink, width: 0.8),
+                      top: pw.BorderSide(color: borderPink, width: 0.8),
+                    ),
+                    columnWidths: {
+                      0: const pw.FixedColumnWidth(34),
+                      1: const pw.FlexColumnWidth(1.5),
+                      2: const pw.FlexColumnWidth(2.4),
+                      3: const pw.FixedColumnWidth(90),
+                    },
+                    data: List<List<String>>.generate(
+                      groupedRows.length,
+                      (index) {
+                        final row = groupedRows[index];
+                        final dateText = row.dates
+                            .map(AppFormatters.shortDate)
+                            .join(', ');
+                        return [
+                          '${index + 1}',
+                          dateText,
+                          row.name,
+                          AppFormatters.rupiah(row.total),
+                        ];
+                      },
+                    ),
+                  ),
+              ],
             ),
           ),
-          pw.SizedBox(height: 8),
-          if (_expenses.isEmpty)
-            pw.Text('Belum ada pengeluaran.')
-          else
-            pw.TableHelper.fromTextArray(
-              context: context,
-              headers: ['No', 'Tanggal', 'Nama Pengeluaran', 'Nominal'],
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-              data: List<List<String>>.generate(_expenses.length, (index) {
-                final expense = _expenses[index];
-                return [
-                  '${index + 1}',
-                  AppFormatters.shortDate(expense.date),
-                  expense.name,
-                  AppFormatters.rupiah(expense.amount),
-                ];
-              }),
+          pw.SizedBox(height: 14),
+          if (_expenses.isNotEmpty) ...[
+            pw.Center(
+              child: pw.Text(
+                'Total: ${AppFormatters.rupiah(totalExpense)} - Sisa: ${AppFormatters.rupiah(remaining)}',
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                  color: darkPink,
+                ),
+              ),
             ),
+            pw.SizedBox(height: 4),
+            pw.Center(
+              child: pw.Text(
+                'Pengeluaran bernama sama digabung di PDF',
+                style: pw.TextStyle(fontSize: 8, color: muted),
+              ),
+            ),
+            pw.SizedBox(height: 4),
+          ],
+          pw.Center(
+            child: pw.Text(
+              'Diekspor dari My Pocket - ${AppFormatters.shortDate(exportedAt)}',
+              style: pw.TextStyle(fontSize: 8, color: muted),
+            ),
+          ),
         ],
       ),
     );
+
 
     try {
       await Printing.layoutPdf(
@@ -518,6 +748,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                       );
                                         },
                   ),
+          const SizedBox(height: 88),
         ],
       ),
       ),
