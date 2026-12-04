@@ -136,8 +136,9 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
               ),
               Text(
                 'Mengikuti palet Material You yang diambil sistem dari '
-                'wallpaper (Android 12+). Bila perangkat tidak '
-                'menyediakannya, aplikasi memakai hijau MyPocket.',
+                'wallpaper (Android 12+), sama seperti aplikasi Google. Bila '
+                'perangkat tidak menyediakannya, aplikasi memakai hijau '
+                'My Pocket.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -249,7 +250,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'MyPocket',
+                            'My Pocket',
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                               fontSize: 20,

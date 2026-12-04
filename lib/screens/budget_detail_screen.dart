@@ -397,7 +397,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                       const SizedBox(height: 16),
                       FilledButton.tonalIcon(
                         onPressed: _showAddIncomeDialog,
-                        icon: const Icon(Icons.savings_outlined, size: 20),
+                        icon: const Icon(Icons.add, size: 20),
                         label: const Text('Tambah Pemasukan'),
                       ),
                     ],
@@ -790,7 +790,7 @@ class _IncomeDialogState extends State<_IncomeDialog> {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
-              Icons.savings_outlined,
+              Icons.add_circle_outline,
               color: theme.colorScheme.primary,
               size: 20,
             ),
@@ -819,7 +819,7 @@ class _IncomeDialogState extends State<_IncomeDialog> {
                 labelText: 'Nominal Pemasukan',
                 hintText: 'Cth: 500.000',
                 prefixText: 'Rp ',
-                prefixIcon: Icon(Icons.savings_outlined, size: 22),
+                prefixIcon: Icon(Icons.payments_outlined, size: 22),
               ),
             ),
             if (_errorMessage != null) ...[

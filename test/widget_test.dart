@@ -44,7 +44,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    expect(find.text('MyPocket'), findsOneWidget);
+    expect(find.text('My Pocket'), findsOneWidget);
     expect(find.text('Belum ada rekap keuangan'), findsOneWidget);
     expect(find.text('Buat Rekap Baru'), findsOneWidget);
   });

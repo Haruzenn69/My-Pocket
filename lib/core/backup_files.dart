@@ -68,6 +68,6 @@ class BackupFiles {
 
     if (decoded is Map<String, Object?>) return decoded;
     if (decoded is Map) return decoded.cast<String, Object?>();
-    throw const FormatException('Isi file bukan data rekap MyPocket.');
+    throw const FormatException('Isi file bukan data rekap My Pocket.');
   }
 }

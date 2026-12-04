@@ -1,5 +1,6 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_settings.dart';
@@ -19,8 +20,9 @@ class MyPocketApp extends StatefulWidget {
   final ThemeMode initialThemeMode;
 
   /// Whether the theme follows the system palette (Material You), which is
-  /// derived from the wallpaper on Android 12+. The user can turn it off from
-  /// the UI to always use the MyPocket green palette.
+  /// derived from the wallpaper on Android 12+. On by default, so the app looks
+  /// like other apps that follow the system palette; when unavailable it falls
+  /// back to the MyPocket green palette.
   final bool initialSystemColors;
 
   @override
@@ -48,14 +50,23 @@ class _MyPocketAppState extends State<MyPocketApp> {
     // is used instead.
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        final lightAccent = _systemColors ? lightDynamic?.primary : null;
-        final darkAccent = _systemColors ? darkDynamic?.primary : null;
+        // Use the full system scheme instead of re-seeding from its primary
+        // color: a re-seeded palette ends up brighter and higher-contrast than
+        // the palette Google apps use.
+        final lightScheme =
+            _systemColors && lightDynamic != null
+            ? _flutterScheme(lightDynamic)
+            : null;
+        final darkScheme =
+            _systemColors && darkDynamic != null
+            ? _flutterScheme(darkDynamic)
+            : null;
         return MaterialApp(
-          title: 'MyPocket',
+          title: 'My Pocket',
           debugShowCheckedModeBanner: false,
           themeMode: _themeMode,
-          theme: buildLightTheme(lightAccent),
-          darkTheme: buildDarkTheme(darkAccent),
+          theme: buildLightTheme(lightScheme),
+          darkTheme: buildDarkTheme(darkScheme),
           locale: const Locale('id', 'ID'),
           supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
           localizationsDelegates: const [
@@ -74,4 +85,49 @@ class _MyPocketAppState extends State<MyPocketApp> {
       },
     );
   }
+}
+
+/// Copies the system palette (from `dynamic_color`, which builds it from the
+/// OS CorePalette) into the `ColorScheme` type imported by the rest of this
+/// app. The system values are used as-is so the contrast matches apps that
+/// follow the system palette, like Gmail; only roles unused by the system
+/// scheme are filled in from a seed.
+ColorScheme _flutterScheme(mui.ColorScheme system) {
+  return ColorScheme.fromSeed(
+    seedColor: system.primary,
+    brightness: system.brightness,
+  ).copyWith(
+    primary: system.primary,
+    onPrimary: system.onPrimary,
+    primaryContainer: system.primaryContainer,
+    onPrimaryContainer: system.onPrimaryContainer,
+    secondary: system.secondary,
+    onSecondary: system.onSecondary,
+    secondaryContainer: system.secondaryContainer,
+    onSecondaryContainer: system.onSecondaryContainer,
+    tertiary: system.tertiary,
+    onTertiary: system.onTertiary,
+    tertiaryContainer: system.tertiaryContainer,
+    onTertiaryContainer: system.onTertiaryContainer,
+    error: system.error,
+    onError: system.onError,
+    errorContainer: system.errorContainer,
+    onErrorContainer: system.onErrorContainer,
+    surface: system.surface,
+    onSurface: system.onSurface,
+    onSurfaceVariant: system.onSurfaceVariant,
+    surfaceContainerLowest: system.surfaceContainerLowest,
+    surfaceContainerLow: system.surfaceContainerLow,
+    surfaceContainer: system.surfaceContainer,
+    surfaceContainerHigh: system.surfaceContainerHigh,
+    surfaceContainerHighest: system.surfaceContainerHighest,
+    outline: system.outline,
+    outlineVariant: system.outlineVariant,
+    inverseSurface: system.inverseSurface,
+    onInverseSurface: system.onInverseSurface,
+    inversePrimary: system.inversePrimary,
+    shadow: system.shadow,
+    scrim: system.scrim,
+    surfaceTint: system.surfaceTint,
+  );
 }

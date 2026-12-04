@@ -4,7 +4,7 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <application
-        android:label="my_pocket"
+        android:label="My Pocket"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

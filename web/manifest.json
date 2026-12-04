@@ -1,11 +1,11 @@
 {
-    "name": "my_pocket",
-    "short_name": "my_pocket",
+    "name": "My Pocket",
+    "short_name": "My Pocket",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Dashboard keuangan pribadi My Pocket.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

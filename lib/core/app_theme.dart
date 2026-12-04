@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+// Fallback palette when the device does not provide a Material You palette.
+// When the system palette is available it is used as-is (no re-seeding), which
+// is what Google apps do; re-seeding from a single wallpaper color produces a
+// brighter, higher-contrast palette than the system's own.
 const _seedColor = Color(0xFF2E7D32);
 const _darkSeedColor = Color(0xFF66BB6A);
 
@@ -7,31 +11,35 @@ const _darkSeedColor = Color(0xFF66BB6A);
 // and would turn the green seed into a pink palette.
 const _schemeVariant = DynamicSchemeVariant.fidelity;
 
-/// Builds the light theme. When [dynamicAccent] is provided (the wallpaper
-/// accent color on Android 12+), the palette is seeded from it so the app
-/// follows the wallpaper colors; otherwise the green seed is used.
-ThemeData buildLightTheme([Color? dynamicAccent]) {
-  return _buildTheme(
-    ColorScheme.fromSeed(
-      seedColor: dynamicAccent ?? _seedColor,
-      dynamicSchemeVariant: _schemeVariant,
-    ),
+/// Builds the light theme. When [dynamicScheme] is provided (the system
+/// Material You palette on Android 12+), it is used unchanged so the colors
+/// and contrast match other apps that follow the system palette.
+ThemeData buildLightTheme([ColorScheme? dynamicScheme]) {
+  return _buildTheme(dynamicScheme ?? _fallbackLightScheme());
+}
+
+/// Builds the dark theme, using the system dark palette when available.
+ThemeData buildDarkTheme([ColorScheme? dynamicScheme]) {
+  return _buildTheme(dynamicScheme ?? _fallbackDarkScheme());
+}
+
+ColorScheme _fallbackLightScheme() {
+  return ColorScheme.fromSeed(
+    seedColor: _seedColor,
+    dynamicSchemeVariant: _schemeVariant,
   );
 }
 
-/// Builds the dark theme, seeded from the system dark accent when available.
-ThemeData buildDarkTheme([Color? dynamicAccent]) {
-  return _buildTheme(
-    ColorScheme.fromSeed(
-      seedColor: dynamicAccent ?? _darkSeedColor,
-      brightness: Brightness.dark,
-      dynamicSchemeVariant: _schemeVariant,
-    ),
+ColorScheme _fallbackDarkScheme() {
+  return ColorScheme.fromSeed(
+    seedColor: _darkSeedColor,
+    brightness: Brightness.dark,
+    dynamicSchemeVariant: _schemeVariant,
   );
 }
 
-/// Material 3 "expressive" look: large rounded shapes, tonal surfaces and
-/// friendly, high-contrast text.
+/// Material 3 look: large rounded shapes, tonal surfaces and friendly,
+/// high-contrast text.
 ThemeData _buildTheme(ColorScheme colors) {
   final base = ThemeData(useMaterial3: true, colorScheme: colors);
   final textTheme = base.textTheme.copyWith(
@@ -56,6 +64,15 @@ ThemeData _buildTheme(ColorScheme colors) {
   final stadium = const StadiumBorder();
   final buttonText = textTheme.labelLarge?.copyWith(fontSize: 15);
 
+  // In the system palette `surfaceContainerLow` is almost identical to the
+  // background in dark mode, so dark cards use one step brighter. Light mode
+  // keeps `surfaceContainerLow`, the tone that read best against the light
+  // background.
+  final isDark = colors.brightness == Brightness.dark;
+  final cardColor = isDark
+      ? colors.surfaceContainerHigh
+      : colors.surfaceContainerLow;
+
   return base.copyWith(
     scaffoldBackgroundColor: colors.surface,
     textTheme: textTheme,
@@ -68,7 +85,7 @@ ThemeData _buildTheme(ColorScheme colors) {
       iconTheme: IconThemeData(color: colors.onSurface),
     ),
     cardTheme: CardThemeData(
-      color: colors.surfaceContainerLow,
+      color: cardColor,
       elevation: 0,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
