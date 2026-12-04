@@ -6,7 +6,9 @@ class AppSettings {
   AppSettings._();
 
   static const _themeModeKey = 'theme_mode';
-  static const _systemColorsKey = 'system_colors_enabled';
+  // A new key so the kawaii palette starts as the default; following the
+  // wallpaper palette is now an explicit opt-in.
+  static const _systemColorsKey = 'wallpaper_colors_enabled';
 
   static Future<ThemeMode> loadThemeMode() async {
     final prefs = await SharedPreferences.getInstance();
@@ -27,8 +29,8 @@ class AppSettings {
 
   /// Returns whether the app should follow the system color palette.
   ///
-  /// `null` means the preference was never saved; the app then follows the
-  /// system palette, falling back to its green seed where unavailable.
+  /// `null` means the preference was never saved; the app then keeps its own
+  /// cream kawaii palette.
   static Future<bool?> loadSystemColorsEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_systemColorsKey);

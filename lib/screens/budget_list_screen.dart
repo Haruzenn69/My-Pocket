@@ -109,49 +109,122 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
     }
   }
 
-  void _toggleTheme() {
-    final isDark = widget.themeMode == ThemeMode.dark;
-    widget.onThemeModeChanged(isDark ? ThemeMode.light : ThemeMode.dark);
-  }
+  Future<void> _showAppearanceSettings() async {
+    var systemColors = widget.systemColorsEnabled;
+    var mode = widget.themeMode;
 
-  Future<void> _showColorSettings() async {
-    var enabled = widget.systemColorsEnabled;
-    await showDialog<void>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Warna Aplikasi'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Ikuti warna wallpaper'),
-                value: enabled,
-                onChanged: (value) {
-                  setDialogState(() => enabled = value);
-                  widget.onSystemColorsChanged(value);
-                },
-              ),
-              Text(
-                'Mengikuti palet Material You yang diambil sistem dari '
-                'wallpaper (Android 12+), sama seperti aplikasi Google. Bila '
-                'perangkat tidak menyediakannya, aplikasi memakai hijau '
-                'My Pocket.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Tutup'),
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
+          final palette = [
+            scheme.primary,
+            scheme.secondary,
+            scheme.tertiary,
+            scheme.primaryContainer,
+            scheme.secondaryContainer,
+            scheme.tertiaryContainer,
+          ];
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              0,
+              24,
+              24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
             ),
-          ],
-        ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Tampilan', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 4),
+                Text(
+                  'Atur mode terang/gelap dan sumber warna aplikasi.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text('Mode', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final entry in const {
+                      ThemeMode.system: 'Sistem',
+                      ThemeMode.light: 'Terang',
+                      ThemeMode.dark: 'Gelap',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: mode == entry.key,
+                        onSelected: (_) {
+                          setSheetState(() => mode = entry.key);
+                          widget.onThemeModeChanged(entry.key);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Text('Warna bawaan', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (final color in palette)
+                      Container(
+                        width: 30,
+                        height: 30,
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: scheme.surfaceContainerLow,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    const Spacer(),
+                    Text(
+                      'Kawaii',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ikuti warna wallpaper'),
+                  subtitle: Text(
+                    'Memakai palet Material You dari sistem (Android 12+). '
+                    'Matikan untuk tetap memakai warna cream kawaii bawaan.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  value: systemColors,
+                  onChanged: (value) {
+                    setSheetState(() => systemColors = value);
+                    widget.onSystemColorsChanged(value);
+                  },
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    child: const Text('Selesai'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -307,18 +380,8 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                               ? theme.colorScheme.primary
                               : null,
                         ),
-                        onPressed: _showColorSettings,
-                        tooltip: 'Warna Aplikasi',
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          widget.themeMode == ThemeMode.dark
-                              ? Icons.light_mode_outlined
-                              : Icons.dark_mode_outlined,
-                          size: 24,
-                        ),
-                        onPressed: _toggleTheme,
-                        tooltip: 'Ganti Tema',
+                        onPressed: _showAppearanceSettings,
+                        tooltip: 'Tampilan',
                       ),
                     ],
                   ),

@@ -1,40 +1,112 @@
 import 'package:flutter/material.dart';
 
-// Fallback palette when the device does not provide a Material You palette.
-// When the system palette is available it is used as-is (no re-seeding), which
-// is what Google apps do; re-seeding from a single wallpaper color produces a
-// brighter, higher-contrast palette than the system's own.
-const _seedColor = Color(0xFF2E7D32);
-const _darkSeedColor = Color(0xFF66BB6A);
-
-// `fidelity` keeps the seed hue, unlike `expressive`, which rotates the hue
-// and would turn the green seed into a pink palette.
-const _schemeVariant = DynamicSchemeVariant.fidelity;
+// The app's own "kawaii" palette: a warm cream canvas with pastel accents.
+// It is the default look; the system (Material You) palette is opt-in from the
+// appearance sheet (the palette button on the dashboard).
+//
+// Pastel hues used by the decorative background shapes.
+const kawaiiPink = Color(0xFFF6B6CD);
+const kawaiiPeach = Color(0xFFFFCFA8);
+const kawaiiLavender = Color(0xFFCDBDF2);
+const kawaiiMint = Color(0xFFA9E5C8);
+const kawaiiButter = Color(0xFFFFE8A3);
+const kawaiiSky = Color(0xFFB7DCF7);
 
 /// Builds the light theme. When [dynamicScheme] is provided (the system
 /// Material You palette on Android 12+), it is used unchanged so the colors
 /// and contrast match other apps that follow the system palette.
 ThemeData buildLightTheme([ColorScheme? dynamicScheme]) {
-  return _buildTheme(dynamicScheme ?? _fallbackLightScheme());
+  return _buildTheme(dynamicScheme ?? _kawaiiLightScheme());
 }
 
 /// Builds the dark theme, using the system dark palette when available.
 ThemeData buildDarkTheme([ColorScheme? dynamicScheme]) {
-  return _buildTheme(dynamicScheme ?? _fallbackDarkScheme());
+  return _buildTheme(dynamicScheme ?? _kawaiiDarkScheme());
 }
 
-ColorScheme _fallbackLightScheme() {
+/// Cream background, rose primary and pastel containers.
+ColorScheme _kawaiiLightScheme() {
   return ColorScheme.fromSeed(
-    seedColor: _seedColor,
-    dynamicSchemeVariant: _schemeVariant,
+    seedColor: const Color(0xFFE58AAD),
+    brightness: Brightness.light,
+  ).copyWith(
+    primary: const Color(0xFFBE5C86),
+    onPrimary: const Color(0xFFFFFFFF),
+    primaryContainer: const Color(0xFFFFD3E3),
+    onPrimaryContainer: const Color(0xFF541F35),
+    secondary: const Color(0xFF8B79C7),
+    onSecondary: const Color(0xFFFFFFFF),
+    secondaryContainer: const Color(0xFFE7DEFF),
+    onSecondaryContainer: const Color(0xFF35265C),
+    tertiary: const Color(0xFF3F9B7C),
+    onTertiary: const Color(0xFFFFFFFF),
+    tertiaryContainer: const Color(0xFFC5F2DE),
+    onTertiaryContainer: const Color(0xFF113A2C),
+    error: const Color(0xFFBD403B),
+    onError: const Color(0xFFFFFFFF),
+    errorContainer: const Color(0xFFFFDAD7),
+    onErrorContainer: const Color(0xFF410002),
+    surface: const Color(0xFFFFF8EE),
+    onSurface: const Color(0xFF4A3A33),
+    onSurfaceVariant: const Color(0xFF806B60),
+    surfaceContainerLowest: const Color(0xFFFFFFFF),
+    surfaceContainerLow: const Color(0xFFFFFCF6),
+    surfaceContainer: const Color(0xFFFCF1E3),
+    surfaceContainerHigh: const Color(0xFFF7E8D6),
+    surfaceContainerHighest: const Color(0xFFF1DDC8),
+    outline: const Color(0xFFC9B4A3),
+    outlineVariant: const Color(0xFFECDCCB),
+    inverseSurface: const Color(0xFF3A2E29),
+    onInverseSurface: const Color(0xFFFBEADF),
+    inversePrimary: const Color(0xFFF3AFC8),
+    surfaceTint: const Color(0xFFBE5C86),
+    shadow: const Color(0xFF000000),
+    scrim: const Color(0xFF000000),
+    surfaceDim: const Color(0xFFEEDFCC),
+    surfaceBright: const Color(0xFFFFF8EE),
   );
 }
 
-ColorScheme _fallbackDarkScheme() {
+/// Warm cocoa background with pastel pink, lavender and mint accents.
+ColorScheme _kawaiiDarkScheme() {
   return ColorScheme.fromSeed(
-    seedColor: _darkSeedColor,
+    seedColor: const Color(0xFFE58AAD),
     brightness: Brightness.dark,
-    dynamicSchemeVariant: _schemeVariant,
+  ).copyWith(
+    primary: const Color(0xFFF3AFC8),
+    onPrimary: const Color(0xFF4E2033),
+    primaryContainer: const Color(0xFF6E3950),
+    onPrimaryContainer: const Color(0xFFFFD8E5),
+    secondary: const Color(0xFFC9BBF4),
+    onSecondary: const Color(0xFF322457),
+    secondaryContainer: const Color(0xFF483A6D),
+    onSecondaryContainer: const Color(0xFFE8DFFF),
+    tertiary: const Color(0xFF9FE2C5),
+    onTertiary: const Color(0xFF0B3A2B),
+    tertiaryContainer: const Color(0xFF295444),
+    onTertiaryContainer: const Color(0xFFC0F3DE),
+    error: const Color(0xFFFFB4AB),
+    onError: const Color(0xFF690005),
+    errorContainer: const Color(0xFF93000A),
+    onErrorContainer: const Color(0xFFFFDAD6),
+    surface: const Color(0xFF1F1713),
+    onSurface: const Color(0xFFF6E8DC),
+    onSurfaceVariant: const Color(0xFFD5C0B0),
+    surfaceContainerLowest: const Color(0xFF16100D),
+    surfaceContainerLow: const Color(0xFF261D18),
+    surfaceContainer: const Color(0xFF2C221C),
+    surfaceContainerHigh: const Color(0xFF372B23),
+    surfaceContainerHighest: const Color(0xFF42342B),
+    outline: const Color(0xFF9E8776),
+    outlineVariant: const Color(0xFF4F3F35),
+    inverseSurface: const Color(0xFFF6E8DC),
+    onInverseSurface: const Color(0xFF382F2A),
+    inversePrimary: const Color(0xFFBE5C86),
+    surfaceTint: const Color(0xFFF3AFC8),
+    shadow: const Color(0xFF000000),
+    scrim: const Color(0xFF000000),
+    surfaceDim: const Color(0xFF1F1713),
+    surfaceBright: const Color(0xFF4A3B31),
   );
 }
 
@@ -64,14 +136,12 @@ ThemeData _buildTheme(ColorScheme colors) {
   final stadium = const StadiumBorder();
   final buttonText = textTheme.labelLarge?.copyWith(fontSize: 15);
 
-  // In the system palette `surfaceContainerLow` is almost identical to the
-  // background in dark mode, so dark cards use one step brighter. Light mode
-  // keeps `surfaceContainerLow`, the tone that read best against the light
-  // background.
+  // Cards use white on the cream canvas (and one step brighter than the cocoa
+  // background in dark mode) so they always stand out from the backdrop.
   final isDark = colors.brightness == Brightness.dark;
   final cardColor = isDark
       ? colors.surfaceContainerHigh
-      : colors.surfaceContainerLow;
+      : colors.surfaceContainerLowest;
 
   return base.copyWith(
     scaffoldBackgroundColor: colors.surface,

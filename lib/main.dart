@@ -12,7 +12,7 @@ Future<void> main() async {
   await initializeDateFormatting('id_ID');
 
   final themeMode = await AppSettings.loadThemeMode();
-  final systemColors = await AppSettings.loadSystemColorsEnabled() ?? true;
+  final systemColors = await AppSettings.loadSystemColorsEnabled() ?? false;
 
   try {
     final database = await AppDatabase.open();

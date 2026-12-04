@@ -7,22 +7,22 @@ import 'core/app_settings.dart';
 import 'core/app_theme.dart';
 import 'data/budget_repository.dart';
 import 'screens/budget_list_screen.dart';
+import 'widgets/kawaii_background.dart';
 
 class MyPocketApp extends StatefulWidget {
   const MyPocketApp({
     super.key,
     required this.repository,
     this.initialThemeMode = ThemeMode.system,
-    this.initialSystemColors = true,
+    this.initialSystemColors = false,
   });
 
   final BudgetRepository repository;
   final ThemeMode initialThemeMode;
 
   /// Whether the theme follows the system palette (Material You), which is
-  /// derived from the wallpaper on Android 12+. On by default, so the app looks
-  /// like other apps that follow the system palette; when unavailable it falls
-  /// back to the MyPocket green palette.
+  /// derived from the wallpaper on Android 12+. Off by default so the app keeps
+  /// its own cream kawaii palette; it is opt-in from the appearance sheet.
   final bool initialSystemColors;
 
   @override
@@ -46,8 +46,8 @@ class _MyPocketAppState extends State<MyPocketApp> {
   @override
   Widget build(BuildContext context) {
     // DynamicColorBuilder resolves the wallpaper-derived palette on Android
-    // 12+. On other platforms the schemes are null and the seeded green theme
-    // is used instead.
+    // 12+. On other platforms the schemes are null and the kawaii theme is
+    // used instead.
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
         // Use the full system scheme instead of re-seeding from its primary
@@ -74,6 +74,31 @@ class _MyPocketAppState extends State<MyPocketApp> {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
+          builder: (context, child) {
+            // Let the pastel shapes show through every screen: the MaterialApp
+            // background paints the cream (or cocoa) surface, while screens and
+            // app bars turn transparent so the KawaiiBackground stays visible.
+            final theme = Theme.of(context);
+            final seeThrough = theme.copyWith(
+              scaffoldBackgroundColor: Colors.transparent,
+              appBarTheme: theme.appBarTheme.copyWith(
+                backgroundColor: Colors.transparent,
+              ),
+            );
+            return Theme(
+              data: seeThrough,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: theme.scaffoldBackgroundColor,
+                    child: const KawaiiBackground(),
+                  ),
+                  child ?? const SizedBox.shrink(),
+                ],
+              ),
+            );
+          },
           home: BudgetListScreen(
             repository: widget.repository,
             themeMode: _themeMode,
