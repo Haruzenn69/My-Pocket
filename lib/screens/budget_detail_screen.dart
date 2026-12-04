@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -9,6 +9,7 @@ import '../data/budget_repository.dart';
 import '../data/models/budget.dart';
 import '../data/models/expense.dart';
 import '../widgets/confirm_dialog.dart';
+import 'add_budget_screen.dart';
 
 class BudgetDetailScreen extends StatefulWidget {
   const BudgetDetailScreen({
@@ -59,7 +60,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
     }
   }
 
-  double get _totalExpense =>
+  int get _totalExpense =>
       _expenses.fold(0, (sum, expense) => sum + expense.amount);
 
   Expense? get _highestExpense {
@@ -74,6 +75,23 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _editBudget() async {
+    final budget = _budget;
+    if (budget == null) return;
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddBudgetScreen(
+          repository: widget.repository,
+          budget: budget,
+        ),
+      ),
+    );
+    if (saved == true) {
+      await _loadData();
+    }
   }
 
   Future<void> _showAddExpenseDialog() async {
@@ -141,7 +159,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
       }
       return grouped.entries.map((entry) {
         final items = entry.value;
-        final total = items.fold<double>(
+        final total = items.fold<int>(
           0,
           (sum, expense) => sum + expense.amount,
         );
@@ -283,7 +301,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
               pw.SizedBox(width: 8),
               summaryCard(
                 'Jumlah Item',
-                '${groupedRows.length} item',
+                '${_expenses.length} item',
                 cardGreen,
                 cocoa,
               ),
@@ -486,6 +504,12 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
         backgroundColor: theme.scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
         actions: [
+          if (!_isArchived)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _editBudget,
+              tooltip: 'Edit rekap',
+            ),
           IconButton(
             icon: const Icon(Icons.picture_as_pdf_outlined),
             onPressed: _exportPdf,
@@ -1095,7 +1119,7 @@ class _AmountPill extends StatelessWidget {
   });
 
   final String label;
-  final double amount;
+  final int amount;
   final Color color;
 
   @override

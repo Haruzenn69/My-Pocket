@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Asks the user to confirm a destructive action.
 Future<bool> showConfirmDialog(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:my_pocket/app.dart';
@@ -169,6 +169,41 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Belum ada pengeluaran.'), findsOneWidget);
+  });
+
+  testWidgets('edits a budget from the detail screen', (tester) async {
+    await repository.createBudget(
+      Budget(
+        title: 'Gaji Desember',
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 31),
+        income: 5000000,
+      ),
+    );
+
+    await pumpApp(tester);
+    await tester.tap(find.text('Gaji Desember'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit rekap'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Rekap'), findsOneWidget);
+    expect(find.text('Simpan Perubahan'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nama Rekap (Opsional)'),
+      'Rekap Revisi',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Total Pemasukan'),
+      '7500000',
+    );
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rekap Revisi'), findsWidgets);
+    expect(find.text('Rp 7.500.000'), findsWidgets);
+    expect((await repository.getBudgets()).single.income, 7500000);
   });
 
   testWidgets('deletes a budget after confirmation', (tester) async {

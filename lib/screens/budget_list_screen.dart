@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_formatters.dart';
 import '../core/backup_files.dart';
@@ -30,7 +30,7 @@ class BudgetListScreen extends StatefulWidget {
 
 class _BudgetListScreenState extends State<BudgetListScreen> {
   List<Budget> _budgets = const [];
-  Map<int, double> _expenseTotals = const {};
+  Map<int, int> _expenseTotals = const {};
   bool _isLoading = true;
   Object? _error;
 
@@ -265,27 +265,74 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
     }
     if (data == null || !mounted) return;
 
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Impor rekap?',
-      message:
-          'Rekap dari file akan ditambahkan ke data saat ini. Rekap yang '
-          'sama (nama dan periode) dilewati. Rekap hasil impor menjadi arsip, '
-          'kecuali belum ada rekap aktif sama sekali.',
-      confirmLabel: 'Impor',
-    );
-    if (!confirmed) return;
+    final BackupPreview preview;
+    try {
+      preview = await widget.repository.inspectBackup(data);
+    } catch (error) {
+      _showMessage('Gagal membaca file: $error');
+      return;
+    }
+    if (!mounted) return;
+
+    var strategy = BackupConflictStrategy.skip;
+    final useBackupIncomeFor = <String>{};
+
+    if (preview.hasConflicts) {
+      final chosen = await showDialog<BackupConflictStrategy>(
+        context: context,
+        builder: (dialogContext) => _ConflictStrategyDialog(preview: preview),
+      );
+      if (chosen == null || !mounted) return;
+      strategy = chosen;
+
+      if (strategy == BackupConflictStrategy.merge) {
+        for (final conflict in preview.conflicts) {
+          final choice = await showDialog<_IncomeChoice>(
+            context: context,
+            builder: (dialogContext) =>
+                _IncomeChoiceDialog(conflict: conflict),
+          );
+          if (choice == null || !mounted) return;
+          if (choice == _IncomeChoice.backup) {
+            useBackupIncomeFor.add(conflict.key);
+          }
+        }
+      }
+    } else {
+      final confirmed = await showConfirmDialog(
+        context,
+        title: 'Impor rekap?',
+        message:
+            '${preview.totalBudgets} rekap dari file akan ditambahkan ke data '
+            'saat ini. Rekap hasil impor menjadi arsip, kecuali belum ada rekap '
+            'aktif sama sekali.',
+        confirmLabel: 'Impor',
+      );
+      if (!confirmed || !mounted) return;
+    }
 
     try {
-      final summary = await widget.repository.importData(data);
-      await _loadBudgets();
-      _showMessage(
-        '${summary.imported} rekap dan ${summary.expenses} pengeluaran '
-        'diimpor, ${summary.skipped} rekap dilewati.',
+      final summary = await widget.repository.importData(
+        data,
+        strategy: strategy,
+        useBackupIncomeFor: useBackupIncomeFor,
       );
+      await _loadBudgets();
+      _showMessage(_importSummaryMessage(summary));
     } catch (error) {
       _showMessage('Gagal mengimpor: $error');
     }
+  }
+
+  String _importSummaryMessage(BackupImportSummary summary) {
+    final parts = <String>[
+      if (summary.imported > 0) '${summary.imported} rekap baru',
+      if (summary.merged > 0) '${summary.merged} rekap digabung',
+      if (summary.replaced > 0) '${summary.replaced} rekap diganti',
+      if (summary.skipped > 0) '${summary.skipped} rekap dilewati',
+      '${summary.expenses} pengeluaran ditambahkan',
+    ];
+    return 'Impor selesai: ${parts.join(', ')}.';
   }
 
   @override
@@ -484,53 +531,124 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
             ? (remaining / budget.income).clamp(0.0, 1.0)
             : 0.0;
         final isLow = remainingPercent <= 0.2;
+        final statusColor = isLow
+            ? theme.colorScheme.error
+            : theme.colorScheme.primary;
         return Card(
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(bottom: 14),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(26),
             onTap: () => _openBudget(budget),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: theme.colorScheme.shadow.withValues(alpha: 0.08),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          Icons.account_balance_wallet_rounded,
+                          color: statusColor,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Flexible(
-                              child: Text(
-                                budget.title,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ),
-                            if (budget.archived) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color:
-                                      theme.colorScheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'Arsip',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    budget.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 17,
+                                      color: theme.colorScheme.onSurface,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                                if (budget.archived) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme
+                                          .colorScheme.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      'Arsip',
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 13,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    AppFormatters.dateRange(
+                                      budget.startDate,
+                                      budget.endDate,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -540,7 +658,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                           constraints: const BoxConstraints(),
                           tooltip: 'Hapus rekap',
                           icon: Icon(
-                            Icons.delete_outline,
+                            Icons.delete_outline_rounded,
                             size: 22,
                             color: theme.colorScheme.error,
                           ),
@@ -548,43 +666,23 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today,
-                        size: 14,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppFormatters.dateRange(
-                          budget.startDate,
-                          budget.endDate,
-                        ),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Sisa',
+                        'Sisa uang',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
                         AppFormatters.rupiah(remaining),
-                        style: theme.textTheme.titleMedium?.copyWith(
+                        style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                          fontSize: 18,
                           color: remaining >= 0
                               ? theme.colorScheme.primary
                               : theme.colorScheme.error,
@@ -592,38 +690,35 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(100),
+                    borderRadius: BorderRadius.circular(999),
                     child: LinearProgressIndicator(
                       value: remainingPercent,
-                      minHeight: 8,
+                      minHeight: 9,
                       backgroundColor:
                           theme.colorScheme.surfaceContainerHighest,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        isLow
-                            ? theme.colorScheme.error
-                            : theme.colorScheme.primary,
-                      ),
+                      valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Pemasukan ${AppFormatters.rupiah(budget.income)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
+                      Expanded(
+                        child: _BudgetStatChip(
+                          label: 'Pemasukan',
+                          value: AppFormatters.rupiah(budget.income),
+                          color: theme.colorScheme.primary,
+                          icon: Icons.arrow_downward_rounded,
                         ),
                       ),
-                      Text(
-                        'Keluar ${AppFormatters.rupiah(spent)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _BudgetStatChip(
+                          label: 'Keluar',
+                          value: AppFormatters.rupiah(spent),
                           color: theme.colorScheme.error,
+                          icon: Icons.arrow_upward_rounded,
                         ),
                       ),
                     ],
@@ -638,7 +733,409 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
   }
 }
 
+class _BudgetStatChip extends StatelessWidget {
+  const _BudgetStatChip({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 enum _BackupAction { export, import }
+
+enum _IncomeChoice { local, backup }
+
+/// Lets the user pick what to do with periods that already exist in the app.
+class _ConflictStrategyDialog extends StatelessWidget {
+  const _ConflictStrategyDialog({required this.preview});
+
+  final BackupPreview preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final shown = preview.conflicts.take(3).toList();
+    final remaining = preview.conflicts.length - shown.length;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 430),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.warning_amber_rounded,
+                        color: scheme.onPrimaryContainer,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Rekap bentrok ditemukan',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 19,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  '${preview.conflicts.length} rekap di file sudah ada di '
+                  'aplikasi dengan judul dan periode yang sama, tetapi isinya '
+                  'bisa berbeda.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest.withValues(
+                      alpha: 0.4,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final conflict in shown)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '• ${_conflictLabel(conflict)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      if (remaining > 0)
+                        Text(
+                          'dan $remaining rekap lainnya',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Pilih cara menangani rekap yang bentrok',
+                  style: theme.textTheme.labelLarge,
+                ),
+                const SizedBox(height: 10),
+                _ConflictOption(
+                  icon: Icons.skip_next_rounded,
+                  title: 'Lewati',
+                  subtitle:
+                      'Pertahankan data aplikasi, abaikan rekap dari file.',
+                  color: scheme.tertiary,
+                  onTap: () =>
+                      Navigator.pop(context, BackupConflictStrategy.skip),
+                ),
+                const SizedBox(height: 8),
+                _ConflictOption(
+                  icon: Icons.merge_type_rounded,
+                  title: 'Gabungkan',
+                  subtitle:
+                      'Tambahkan pengeluaran yang belum ada; data lokal tetap.',
+                  color: scheme.primary,
+                  onTap: () =>
+                      Navigator.pop(context, BackupConflictStrategy.merge),
+                ),
+                const SizedBox(height: 8),
+                _ConflictOption(
+                  icon: Icons.swap_horiz_rounded,
+                  title: 'Ganti',
+                  subtitle:
+                      'Hapus pengeluaran lokal rekap ini, lalu pakai data file.',
+                  color: scheme.error,
+                  onTap: () =>
+                      Navigator.pop(context, BackupConflictStrategy.replace),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Batal'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _conflictLabel(BackupConflict conflict) {
+    final range = AppFormatters.dateRange(
+      conflict.startDate,
+      conflict.endDate,
+    );
+    final title = conflict.title.trim();
+    if (title.isEmpty || title == range) return range;
+    return '$title ($range)';
+  }
+}
+
+/// A selectable, outlined row used inside [_ConflictStrategyDialog].
+class _ConflictOption extends StatelessWidget {
+  const _ConflictOption({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: color.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withValues(alpha: 0.32)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asked once per conflicting period when merging: keep the local income or
+/// take the amount from the backup.
+class _IncomeChoiceDialog extends StatelessWidget {
+  const _IncomeChoiceDialog({required this.conflict});
+
+  final BackupConflict conflict;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final range = AppFormatters.dateRange(
+      conflict.startDate,
+      conflict.endDate,
+    );
+    final title = conflict.title.trim();
+    final showTitle = title.isNotEmpty && title != range;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 430),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: scheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.sync_alt_rounded,
+                        color: scheme.onSecondaryContainer,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Pemasukan rekap bentrok',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 19,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (showTitle)
+                  Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                Text(
+                  range,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Rekap ini akan digabungkan. Pilih nilai pemasukan yang '
+                  'dipakai:',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 14),
+                _ConflictOption(
+                  icon: Icons.smartphone_rounded,
+                  title: 'Pertahankan lokal',
+                  subtitle: AppFormatters.rupiah(conflict.localIncome),
+                  color: scheme.primary,
+                  onTap: () => Navigator.pop(context, _IncomeChoice.local),
+                ),
+                const SizedBox(height: 8),
+                _ConflictOption(
+                  icon: Icons.file_download_outlined,
+                  title: 'Pakai dari backup',
+                  subtitle: AppFormatters.rupiah(conflict.backupIncome),
+                  color: scheme.secondary,
+                  onTap: () => Navigator.pop(context, _IncomeChoice.backup),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Batal'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Asks for the file name of an export. Returns null when cancelled; the
 /// chosen name is sanitized again by [BackupFiles] before saving.

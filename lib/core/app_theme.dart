@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // The app's own "kawaii" palette: a warm cream canvas with pastel accents.
 // It is the default look; the system (Material You) palette is opt-in from the
@@ -159,7 +159,12 @@ ThemeData _buildTheme(ColorScheme colors) {
       elevation: 0,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -216,7 +221,12 @@ ThemeData _buildTheme(ColorScheme colors) {
       backgroundColor: colors.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
       elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
       titleTextStyle: textTheme.titleLarge,
       contentTextStyle: textTheme.bodyMedium?.copyWith(
         color: colors.onSurfaceVariant,
@@ -227,8 +237,11 @@ ThemeData _buildTheme(ColorScheme colors) {
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       dragHandleColor: colors.onSurfaceVariant.withValues(alpha: 0.4),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(

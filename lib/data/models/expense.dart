@@ -13,7 +13,9 @@ class Expense {
   final int? id;
   final int budgetId;
   final String name;
-  final double amount;
+
+  /// Whole Rupiah, so totals never drift.
+  final int amount;
   final DateTime date;
 
   factory Expense.fromMap(Map<String, Object?> map) {
@@ -21,7 +23,8 @@ class Expense {
       id: map['id'] as int?,
       budgetId: map['budgetId'] as int,
       name: map['name'] as String,
-      amount: (map['amount'] as num).toDouble(),
+      // Legacy rows may be stored as REAL; round them to whole Rupiah.
+      amount: (map['amount'] as num).round(),
       date: DateTime.parse(map['date'] as String),
     );
   }

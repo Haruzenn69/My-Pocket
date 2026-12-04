@@ -10,7 +10,8 @@ class CurrencyInputFormatter extends TextInputFormatter {
   static final NumberFormat _formatter =
       NumberFormat.decimalPattern('id_ID');
 
-  /// Digits are capped so the value always fits in a double safely.
+  /// Digits are capped so the value stays within JavaScript's exact integer
+  /// range on the web (2^53).
   static const _maxDigits = 15;
 
   @override
@@ -30,7 +31,7 @@ class CurrencyInputFormatter extends TextInputFormatter {
     final limited = digits.length > _maxDigits
         ? digits.substring(0, _maxDigits)
         : digits;
-    final formatted = _formatter.format(double.parse(limited));
+    final formatted = _formatter.format(int.parse(limited));
 
     // Keep the caret after the same number of digits it had before.
     final cursor = newValue.selection.baseOffset.clamp(
@@ -58,10 +59,13 @@ class CurrencyInputFormatter extends TextInputFormatter {
     );
   }
 
-  /// Returns the amount encoded in a formatted field value.
-  static double parse(String text) {
+  /// Formats whole Rupiah for pre-filling an editable field.
+  static String formatInput(int amount) => _formatter.format(amount);
+
+  /// Returns the amount encoded in a formatted field value as whole Rupiah.
+  static int parse(String text) {
     final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
-    return double.tryParse(digits) ?? 0.0;
+    return int.tryParse(digits) ?? 0;
   }
 
   static String _digitsOf(String text) =>

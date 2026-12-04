@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_formatters.dart';
 import '../core/currency_input_formatter.dart';
@@ -6,9 +6,12 @@ import '../data/budget_repository.dart';
 import '../data/models/budget.dart';
 
 class AddBudgetScreen extends StatefulWidget {
-  const AddBudgetScreen({super.key, required this.repository});
+  const AddBudgetScreen({super.key, required this.repository, this.budget});
 
   final BudgetRepository repository;
+
+  /// When set, the screen edits this period instead of creating a new one.
+  final Budget? budget;
 
   @override
   State<AddBudgetScreen> createState() => _AddBudgetScreenState();
@@ -18,15 +21,27 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _incomeController = TextEditingController();
-  DateTime _startDate = DateTime.now();
-  DateTime _endDate = DateTime.now().add(const Duration(days: 30));
+  late DateTime _startDate;
+  late DateTime _endDate;
   BudgetCarryOver? _carryOver;
   bool _isSaving = false;
+
+  bool get _isEditing => widget.budget != null;
 
   @override
   void initState() {
     super.initState();
-    _loadCarryOver();
+    final budget = widget.budget;
+    if (budget != null) {
+      _titleController.text = budget.title;
+      _incomeController.text = CurrencyInputFormatter.formatInput(budget.income);
+      _startDate = budget.startDate;
+      _endDate = budget.endDate;
+    } else {
+      _startDate = DateTime.now();
+      _endDate = DateTime.now().add(const Duration(days: 30));
+      _loadCarryOver();
+    }
   }
 
   Future<void> _loadCarryOver() async {
@@ -83,14 +98,19 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
     final income = CurrencyInputFormatter.parse(_incomeController.text);
 
     try {
-      await widget.repository.createBudget(
-        Budget(
-          title: title,
-          startDate: _startDate,
-          endDate: _endDate,
-          income: income,
-        ),
+      final budget = Budget(
+        id: widget.budget?.id,
+        title: title,
+        startDate: _startDate,
+        endDate: _endDate,
+        income: income,
+        archived: widget.budget?.archived ?? false,
       );
+      if (_isEditing) {
+        await widget.repository.updateBudget(budget);
+      } else {
+        await widget.repository.createBudget(budget);
+      }
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (error) {
@@ -112,9 +132,9 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Buat Rekap Baru',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        title: Text(
+          _isEditing ? 'Edit Rekap' : 'Buat Rekap Baru',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         backgroundColor: theme.scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
@@ -275,9 +295,12 @@ class _AddBudgetScreenState extends State<AddBudgetScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.check, size: 20),
-                label: const Text(
-                  'Simpan Rekap',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                label: Text(
+                  _isEditing ? 'Simpan Perubahan' : 'Simpan Rekap',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.all(16),

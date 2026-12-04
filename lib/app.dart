@@ -1,7 +1,5 @@
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/material.dart';
-import 'package:material_ui/material_ui.dart' as mui;
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/app_settings.dart';
 import 'core/app_theme.dart';
@@ -69,11 +67,7 @@ class _MyPocketAppState extends State<MyPocketApp> {
           darkTheme: buildDarkTheme(darkScheme),
           locale: const Locale('id', 'ID'),
           supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           builder: (context, child) {
             // Let the pastel shapes show through every screen: the MaterialApp
             // background paints the cream (or cocoa) surface, while screens and
@@ -117,7 +111,7 @@ class _MyPocketAppState extends State<MyPocketApp> {
 /// app. The system values are used as-is so the contrast matches apps that
 /// follow the system palette, like Gmail; only roles unused by the system
 /// scheme are filled in from a seed.
-ColorScheme _flutterScheme(mui.ColorScheme system) {
+ColorScheme _flutterScheme(ColorScheme system) {
   return ColorScheme.fromSeed(
     seedColor: system.primary,
     brightness: system.brightness,

@@ -12,8 +12,9 @@ class AppDatabase {
 
   final Database db;
 
-  /// v2 adds the expenses index, v3 adds the budgets "archived" flag.
-  static const int schemaVersion = 3;
+  /// v2 adds the expenses index, v3 adds the budgets "archived" flag, and v4
+  /// stores money as whole Rupiah integers instead of REAL.
+  static const int schemaVersion = 4;
 
   static Future<AppDatabase> open({
     String databaseName = defaultDatabaseFileName,
@@ -47,6 +48,9 @@ class AppDatabase {
           if (oldVersion < 3) {
             await _addArchivedColumn(db);
           }
+          if (oldVersion < 4) {
+            await _roundMoneyColumns(db);
+          }
         },
       ),
     );
@@ -62,7 +66,7 @@ class AppDatabase {
         title TEXT NOT NULL,
         startDate TEXT NOT NULL,
         endDate TEXT NOT NULL,
-        income REAL NOT NULL,
+        income INTEGER NOT NULL,
         archived INTEGER NOT NULL DEFAULT 0
       )
     ''');
@@ -72,7 +76,7 @@ class AppDatabase {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         budgetId INTEGER NOT NULL,
         name TEXT NOT NULL,
-        amount REAL NOT NULL,
+        amount INTEGER NOT NULL,
         date TEXT NOT NULL,
         FOREIGN KEY (budgetId) REFERENCES budgets (id) ON DELETE CASCADE
       )
@@ -97,5 +101,16 @@ class AppDatabase {
         'ADD COLUMN archived INTEGER NOT NULL DEFAULT 0',
       );
     }
+  }
+
+  /// v4 keeps only whole Rupiah. Older installs declared the money columns as
+  /// REAL, so the stored values may hold floating-point residue; rounding them
+  /// in place removes it. The app also rounds on read, which keeps values safe
+  /// even if this migration is skipped.
+  static Future<void> _roundMoneyColumns(Database db) async {
+    await db.execute('UPDATE budgets SET income = CAST(ROUND(income) AS INTEGER)');
+    await db.execute(
+      'UPDATE expenses SET amount = CAST(ROUND(amount) AS INTEGER)',
+    );
   }
 }

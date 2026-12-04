@@ -11,10 +11,11 @@ My Pocket membantu kamu mengelola rekap keuangan per periode: mencatat pemasukan
 - 📒 **Rekap per periode** — nama, rentang tanggal, dan total pemasukan
 - 💸 **Pencatatan pengeluaran** — nama, nominal, dan tanggal
 - 📊 **Ringkasan visual** — sisa uang, progress bar, pengeluaran terbesar
+- ✏️ **Edit rekap** — ubah nama, periode, dan pemasukan awal rekap aktif
 - 🔁 **Carry-over otomatis** — sisa rekap aktif ditambahkan ke rekap baru, rekap lama diarsipkan
 - ➕ **Top-up pemasukan** pada rekap aktif
 - 📄 **Ekspor PDF** rapi (4 kartu ringkasan 2×2 + tabel) dengan `printing`
-- 💾 **Backup & restore** data ke file `.json` (ekspor ke Downloads, impor kembali)
+- 💾 **Backup & restore** data ke file `.json` (ekspor ke Downloads, impor kembali dengan pilihan Lewati/Gabungkan/Ganti saat bentrok)
 - 🎨 **Tema** terang/gelap + palet Material You opsional (warna wallpaper)
 - 🌸 **Tampilan kawaii** pastel dengan latar dekoratif
 - 🇮🇩 **Bahasa Indonesia** untuk tanggal dan mata uang Rupiah
@@ -65,7 +66,7 @@ flutter analyze
 flutter test
 ```
 
-Suite pengujian mencakup repositori (CRUD, carry-over, arsip, backup/import) dan widget dasar. Status terakhir: **18/18 lulus**.
+Suite pengujian mencakup repositori (CRUD, carry-over, arsip, edit, backup/import, migrasi uang) dan widget dasar. Status terakhir: **29/29 lulus**.
 
 ## 🗂️ Struktur Proyek
 
@@ -90,7 +91,18 @@ Data disimpan di SQLite lokal dengan dua tabel:
 - `budgets` — rekap per periode (judul, tanggal mulai/selesai, pemasukan, status arsip)
 - `expenses` — pengeluaran per rekap (nama, nominal, tanggal)
 
-Backup diekspor sebagai JSON versi `1` (`rekap-mypocket-YYYY-MM-DD.json`) dan dapat diimpor kembali. Rekap yang sudah ada (nama + periode sama) dilewati agar impor ulang aman.
+Nominal disimpan sebagai **bilangan bulat Rupiah** (bukan pecahan) agar
+perhitungan sisa dan carry-over tidak pernah bergeser karena pembulatan
+floating-point. Database lama dengan nilai pecahan dibulatkan otomatis saat
+migrasi ke skema v4.
+
+Backup diekspor sebagai JSON versi `1` (`rekap-mypocket-YYYY-MM-DD.json`) dan dapat diimpor kembali. Jika rekap dengan nama + periode yang sama sudah ada, impor mendeteksi bentrok lalu menawarkan tiga pilihan:
+
+- **Lewati** — pertahankan data aplikasi, abaikan rekap file (aman untuk impor ulang).
+- **Gabungkan** — tambahkan hanya pengeluaran yang belum ada; pengeluaran bernama, bernominal, dan bertanggal sama tidak diduplikasi. Pemasukan dipilih per rekap (lokal atau dari backup).
+- **Ganti** — pengeluaran lokal rekap tersebut diganti dengan isi file, status aktif/arsip tetap dipertahankan.
+
+Rekap yang tidak bentrok tetap diimpor seperti biasa dan menjadi arsip, kecuali belum ada rekap aktif sama sekali (restore di instalasi baru).
 
 ## 📄 Ekspor PDF
 
@@ -116,7 +128,8 @@ Aplikasi **offline-first**: tidak ada telemetry, tidak ada akun, data tidak meni
 
 - Proyek bersifat privat (`publish_to: 'none'`)
 - Bahasa UI dan format keuangan mengikuti locale `id_ID`
-- Database mendukung migrasi dari versi lama (v1/v2) ke skema terbaru
+- Database mendukung migrasi dari versi lama (v1/v2/v3) ke skema terbaru (v4)
+- Widget Material memakai `package:material_ui/material_ui.dart` (pengganti resmi `flutter/material.dart`)
 
 ---
 
