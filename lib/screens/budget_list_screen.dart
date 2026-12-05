@@ -289,8 +289,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
         for (final conflict in preview.conflicts) {
           final choice = await showDialog<_IncomeChoice>(
             context: context,
-            builder: (dialogContext) =>
-                _IncomeChoiceDialog(conflict: conflict),
+            builder: (dialogContext) => _IncomeChoiceDialog(conflict: conflict),
           );
           if (choice == null || !mounted) return;
           if (choice == _IncomeChoice.backup) {
@@ -549,15 +548,10 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(26),
                 border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.colorScheme.shadow.withValues(alpha: 0.08),
-                    blurRadius: 18,
-                    offset: const Offset(0, 8),
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.45,
                   ),
-                ],
+                ),
               ),
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -591,11 +585,12 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                                     budget.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 17,
-                                      color: theme.colorScheme.onSurface,
-                                    ),
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 17,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
                                   ),
                                 ),
                                 if (budget.archived) ...[
@@ -607,17 +602,20 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: theme
-                                          .colorScheme.surfaceContainerHighest,
+                                          .colorScheme
+                                          .surfaceContainerHighest,
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
                                       'Arsip',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -641,8 +639,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      color:
-                                          theme.colorScheme.onSurfaceVariant,
+                                      color: theme.colorScheme.onSurfaceVariant,
                                       fontSize: 12.5,
                                     ),
                                   ),
@@ -923,8 +920,7 @@ class _ConflictStrategyDialog extends StatelessWidget {
                 _ConflictOption(
                   icon: Icons.swap_horiz_rounded,
                   title: 'Ganti',
-                  subtitle:
-                      'Hapus pengeluaran lokal rekap ini, lalu pakai data file.',
+                  subtitle: 'Hapus pengeluaran lokal rekap ini, lalu pakai data file.',
                   color: scheme.error,
                   onTap: () =>
                       Navigator.pop(context, BackupConflictStrategy.replace),
@@ -946,10 +942,7 @@ class _ConflictStrategyDialog extends StatelessWidget {
   }
 
   String _conflictLabel(BackupConflict conflict) {
-    final range = AppFormatters.dateRange(
-      conflict.startDate,
-      conflict.endDate,
-    );
+    final range = AppFormatters.dateRange(conflict.startDate, conflict.endDate);
     final title = conflict.title.trim();
     if (title.isEmpty || title == range) return range;
     return '$title ($range)';
@@ -1039,10 +1032,7 @@ class _IncomeChoiceDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final range = AppFormatters.dateRange(
-      conflict.startDate,
-      conflict.endDate,
-    );
+    final range = AppFormatters.dateRange(conflict.startDate, conflict.endDate);
     final title = conflict.title.trim();
     final showTitle = title.isNotEmpty && title != range;
 

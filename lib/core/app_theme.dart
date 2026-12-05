@@ -12,16 +12,30 @@ const kawaiiMint = Color(0xFFA9E5C8);
 const kawaiiButter = Color(0xFFFFE8A3);
 const kawaiiSky = Color(0xFFB7DCF7);
 
+// Warm whites keep the cream canvas from making pure white surfaces look
+// slightly blue, while the darker field fills keep inputs from washing out.
+// The light field is an off-white so it stays visible on both the warm card
+// and the pure white dialogs/sheets.
+const _kawaiiCardLight = Color(0xFFFFFBF4);
+const _kawaiiFieldLight = Color(0xFFF6EFE7);
+const _kawaiiFieldDark = Color(0xFF4A3B31);
+
 /// Builds the light theme. When [dynamicScheme] is provided (the system
 /// Material You palette on Android 12+), it is used unchanged so the colors
 /// and contrast match other apps that follow the system palette.
 ThemeData buildLightTheme([ColorScheme? dynamicScheme]) {
-  return _buildTheme(dynamicScheme ?? _kawaiiLightScheme());
+  return _buildTheme(
+    dynamicScheme ?? _kawaiiLightScheme(),
+    isKawaii: dynamicScheme == null,
+  );
 }
 
 /// Builds the dark theme, using the system dark palette when available.
 ThemeData buildDarkTheme([ColorScheme? dynamicScheme]) {
-  return _buildTheme(dynamicScheme ?? _kawaiiDarkScheme());
+  return _buildTheme(
+    dynamicScheme ?? _kawaiiDarkScheme(),
+    isKawaii: dynamicScheme == null,
+  );
 }
 
 /// Cream background, rose primary and pastel containers.
@@ -112,7 +126,7 @@ ColorScheme _kawaiiDarkScheme() {
 
 /// Material 3 look: large rounded shapes, tonal surfaces and friendly,
 /// high-contrast text.
-ThemeData _buildTheme(ColorScheme colors) {
+ThemeData _buildTheme(ColorScheme colors, {required bool isKawaii}) {
   final base = ThemeData(useMaterial3: true, colorScheme: colors);
   final textTheme = base.textTheme.copyWith(
     headlineSmall: base.textTheme.headlineSmall?.copyWith(
@@ -136,12 +150,25 @@ ThemeData _buildTheme(ColorScheme colors) {
   final stadium = const StadiumBorder();
   final buttonText = textTheme.labelLarge?.copyWith(fontSize: 15);
 
-  // Cards use white on the cream canvas (and one step brighter than the cocoa
-  // background in dark mode) so they always stand out from the backdrop.
+  // Cards use a warm white on the cream canvas (and one step brighter than the
+  // cocoa background in dark mode) so they always stand out from the backdrop.
   final isDark = colors.brightness == Brightness.dark;
   final cardColor = isDark
       ? colors.surfaceContainerHigh
+      : isKawaii
+      ? _kawaiiCardLight
       : colors.surfaceContainerLowest;
+
+  // Inputs are pure white in the cream light theme, darker than the containers
+  // in the cocoa dark theme, and a solid (not translucent) tone when following
+  // a wallpaper palette so the fill stays visible.
+  final fieldFillColor = isDark
+      ? isKawaii
+            ? _kawaiiFieldDark
+            : colors.surfaceContainerHighest
+      : isKawaii
+      ? _kawaiiFieldLight
+      : colors.surfaceContainerHighest;
 
   return base.copyWith(
     scaffoldBackgroundColor: colors.surface,
@@ -161,9 +188,7 @@ ThemeData _buildTheme(ColorScheme colors) {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(28),
-        side: BorderSide(
-          color: colors.outlineVariant.withValues(alpha: 0.5),
-        ),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -218,14 +243,16 @@ ThemeData _buildTheme(ColorScheme colors) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: colors.surfaceContainerHigh,
+      backgroundColor: isDark
+          ? colors.surfaceContainerHigh
+          : isKawaii
+          ? _kawaiiCardLight
+          : Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(28),
-        side: BorderSide(
-          color: colors.outlineVariant.withValues(alpha: 0.5),
-        ),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
       titleTextStyle: textTheme.titleLarge,
       contentTextStyle: textTheme.bodyMedium?.copyWith(
@@ -233,20 +260,18 @@ ThemeData _buildTheme(ColorScheme colors) {
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: colors.surfaceContainerLow,
+      backgroundColor: isDark ? colors.surfaceContainerLow : Colors.white,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       dragHandleColor: colors.onSurfaceVariant.withValues(alpha: 0.4),
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        side: BorderSide(
-          color: colors.outlineVariant.withValues(alpha: 0.5),
-        ),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.6),
+      fillColor: fieldFillColor,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
@@ -295,11 +320,19 @@ ThemeData _buildTheme(ColorScheme colors) {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: colors.surfaceContainerHigh,
+      color: isDark ? colors.surfaceContainerHigh : Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       textStyle: textTheme.bodyLarge,
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: isDark ? colors.surfaceContainerHigh : Colors.white,
+      surfaceTintColor: Colors.transparent,
+      headerBackgroundColor: isDark
+          ? colors.surfaceContainerHigh
+          : Colors.white,
+      headerForegroundColor: colors.onSurface,
     ),
     dividerColor: colors.outlineVariant,
   );
