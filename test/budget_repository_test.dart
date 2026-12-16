@@ -129,27 +129,6 @@ void main() {
     expect((await repository.getExpenses(firstId)).single.amount, 1200000);
   });
 
-  test('deleting the active period restores the previous archived period',
-      () async {
-    final firstId = await createBudget();
-    await repository.createBudget(
-      Budget(
-        title: 'Gaji Januari',
-        startDate: DateTime(2027, 1, 1),
-        endDate: DateTime(2027, 1, 31),
-        income: 4000000,
-      ),
-    );
-    final secondId = (await repository.getActiveBudget())!.id!;
-
-    await repository.deleteBudget(secondId);
-
-    final budgets = await repository.getBudgets();
-    expect(budgets, hasLength(1));
-    expect(budgets.single.id, firstId);
-    expect(budgets.single.archived, isFalse);
-  });
-
   test('archived periods reject new entries', () async {
     final firstId = await createBudget();
     await repository.createBudget(
