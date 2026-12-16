@@ -196,8 +196,38 @@ class BudgetRepository {
   }
 
   /// Expenses are removed by the foreign key cascade.
+  ///
+  /// If the deleted period was active, the most recently archived period is
+  /// restored to active so it can be edited again.
   Future<void> deleteBudget(int id) async {
-    await _db.delete('budgets', where: 'id = ?', whereArgs: [id]);
+    await _db.transaction((txn) async {
+      final rows = await txn.query(
+        'budgets',
+        columns: ['archived'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      final wasActive = rows.isNotEmpty && rows.first['archived'] == 0;
+
+      await txn.delete('budgets', where: 'id = ?', whereArgs: [id]);
+
+      if (!wasActive) return;
+      final previous = await txn.query(
+        'budgets',
+        columns: ['id'],
+        where: 'archived = 1',
+        orderBy: 'id DESC',
+        limit: 1,
+      );
+      if (previous.isEmpty) return;
+      await txn.update(
+        'budgets',
+        {'archived': 0},
+        where: 'id = ?',
+        whereArgs: [previous.first['id']],
+      );
+    });
   }
 
   Future<List<Expense>> getExpenses(int budgetId) async {
